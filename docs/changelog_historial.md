@@ -1,0 +1,94 @@
+# qgis_claude_agent: historial de versiones y estado
+
+Las versiones 0.6.1 a 0.6.6 están en los archivos `changelog_v0.6.*.md` y `ewds_v0.6.1.md` de esta misma carpeta.
+
+## v0.6.0 (2026-12-03)
+- `animate_layers` con composición del fotograma. Nuevos parámetros: `layout` (`map` | `chart_right` | `chart_bottom`), `aspect` (16:9 por defecto con panel; `auto` según la extensión), `panel_ratio`, `theme` (`light` | `dark`; dark fija también el fondo del mapa), `subtitle`, `source`, `projected_from`, `legend`/`legend_layers`/`legend_title`/`legend_position`/`legend_scale`, `scale_bar`, `north_arrow` y el objeto `chart`. Con panel, leyenda, barra de escala y norte van activados por defecto, el ancho por defecto es 1280 y el rótulo sobre el mapa se desactiva (la fecha va grande en el panel).
+- Panel (Pillow, `animation_layout.py`): título, subtítulo, fecha grande, etiqueta PROYECCION, contador del valor actual con cambio porcentual desde el inicio, gráfica `line` / `area` / `bar` con la serie completa tenue de guía, cursor vertical, marcador del punto actual y tramo discontinuo para las proyecciones; varias series con leyenda; pie con la fuente. Se compone sobre el PNG del mapa que renderiza QGIS (supermuestreo ×2).
+- Estadísticas de la gráfica calculadas de los datos (`animation_core.compute_series`, mismo criterio que el filtro del mapa, comprobado contra SQLite): `date_field` → count, sum, mean (con `chart.field`), `area_km2` y `length_km` (QgsDistanceArea con la elipsoide del proyecto), una serie por capa animada. `epochs` → rásteres con sum/mean/count sobre la extensión del mapa (`provider.bandStatistics`) o por polígono con `chart.zone_layer` (`native:zonalstatisticsfb`); `scale` 1e-6 + `unit` km² para pasar m² a km² en GHS-BUILT-S; capas vectoriales por época con agregado. `chart.data` permite datos propios (alineados con las etiquetas).
+- Leyenda: `QgsLegendRenderer` sobre una copia de la capa (el nombre mostrado se cambia solo en la copia); se renderiza una vez y se pega en cada fotograma. En `epochs` solo la primera época (el título por defecto es el subtítulo). Barra de escala: metros/píxel con la elipsoide del proyecto; el norte asume mapa sin rotar.
+- Resultado al agente: primer y último valor de cada serie, diseño aplicado y avisos. Error claro si faltan Pillow, la métrica no es válida, faltan campos o `chart` se pide con `layout` `map`.
+- Archivos: `animation.py` (pegamento), `animation_core.py` (series, tamaños de lienzo, GIF/MP4), `animation_layout.py` (nuevo), `tests/test_animation.py` (42 pruebas), `metadata.txt` 0.6.0, `README.md` y línea de prompt en `agent.py`. Copia de la v0.5.2 en `_backup_v0.5.2/`.
+- Verificación: 42 pruebas fuera de QGIS (series vs SQLite, tamaños de lienzo, composición de todos los layouts/tipos/temas, solapes). En el QGIS del usuario (3.44.9), sin recargar el plugin entero: date_field con área y barras en tema oscuro, `chart_right` con proyección, epochs con rásteres sintéticos (suma 0,185 → 1,142 km², coincide con numpy), zona con estadística zonal, `chart.data` con dos series, overlays en layout `map`; inspección visual de los fotogramas. Capas y archivos de prueba eliminados.
+- Errores corregidos durante la prueba: la leyenda con `QgsLayoutItemLegend.adjustBoxSize` salía de 0×0 (fuera de una página de composición) → `QgsLegendRenderer`; el aviso de estilo de rásteres daba falsos positivos con mínimo/máximo NaN.
+- Límites conocidos: probado con datos sintéticos, no con GHSL ni GeoPackage reales; la estadística de ráster sin `zone_layer` usa la extensión del mapa (con CRS distinto se transforma el rectángulo); la leyenda de épocas usa la primera capa; sin transiciones ni interpolación entre fotogramas; MP4 sin probar (sin ffmpeg; sugerencia `pip install imageio-ffmpeg`). Hay que recargar el plugin (o reiniciar QGIS) para que el agente vea el nuevo prompt.
+
+## v0.5.2 (2026-12-03)
+- Nueva herramienta `animate_layers`: animaciones GIF (y MP4 opcional con ffmpeg) del mapa a lo largo del tiempo, guardadas en la carpeta `downloads` del plugin. Entra en `WRITE_TOOLS` (respeta el modo solo lectura), pide confirmación (con "recordar") y limita a 120 fotogramas y a 150 M de píxeles en total (ancho × alto × fotogramas) para el montaje del GIF.
+- Modo `date_field`: capas vectoriales con `time_field` de tipo entero (año), fecha, fecha-hora o texto ISO. `start`/`end` (AAAA, AAAA-MM, AAAA-MM-DD; por defecto min/max de los datos), `step` + `step_unit` (year/month/day) y `cumulative` (true por defecto = todo hasta la fecha; false = solo la ventana de los últimos `step` periodos). Cada fotograma aplica un filtro con `setSubsetString` (SQL con literales ISO; para el proveedor `memory` usa `to_date()`/`to_datetime()`), combinado con el filtro previo de la capa, y lo restaura al terminar aunque falle. Cuenta entidades por fotograma y avisa de fotogramas vacíos.
+- Modo `epochs`: una capa por época (p. ej. GHS-BUILT-S 1975-2030). La época se deduce del nombre (`_E2020_`; la release `R2023A` no se confunde con la época) o se indica con `epochs=[{layer,label}]`; se ordenan cronológicamente. Avisa si los rásteres no comparten renderizador ni mínimo/máximo (colores no comparables).
+- Render: `QgsMapRendererCustomPainterJob` con lista de capas explícita (no toca visibilidad del árbol ni el lienzo). Capas fijas = visibles que no se animan (o `static_layers`). `extent` o `extent_layer` (por defecto la extensión actual), `width`, `dpi`, `background`, `title`, `label_template` (`{label}`), `label_position`, `fps`, `hold_last_s`, `loop`, `keep_frames`, `output_name`.
+- GIF con Pillow y paleta global (evita parpadeo de colores); pausa configurable en el último fotograma. MP4 con ffmpeg (H.264, yuv420p, dimensiones pares); si falta ffmpeg se genera solo el GIF con aviso.
+- Archivos: `animation.py` (herramienta), `animation_core.py` (lógica pura sin QGIS), `tests/test_animation.py` (21 pruebas); `tools.py` (install al final), `agent.py` (línea de prompt), `metadata.txt` y `README.md`. Copia de la v0.5.1 en `_backup_v0.5.1/`.
+- Verificación: 21 pruebas de `animation_core` pasan fuera de QGIS (incluye comprobar los filtros contra SQLite y montar GIF/MP4 reales). En el QGIS del usuario (Python 3.12, Pillow 12.1.1), sin recargar el plugin, con capas en memoria: date_field con año entero, QDate y texto ISO; acumulativo, ventana y pasos mensuales (conteos por fotograma correctos); epochs con rásteres constantes (orden, aviso de estilo, `keep_frames`); errores esperados (época no deducible, campo inexistente); filtros restaurados; inspección visual de título y rótulo.
+- Límites conocidos: sin probar con GHSL real ni con GeoPackage/shapefile (filtros de fecha OGR); QGIS queda ocupado mientras se renderiza; una capa en edición o con un proveedor que no admita filtros da error con instrucciones; ffmpeg no estaba instalado en esta máquina (MP4 sin probar allí); las épocas 2025 y 2030 de GHSL son proyecciones y conviene indicarlo en el título.
+
+## v0.5.1 (2026-12-02)
+- Nueva herramienta `weather_data` (Open-Meteo, sin clave): previsión (`https://api.open-meteo.com/v1/forecast`, `forecast_days` 1-16 y `past_days` 0-92) o histórico desde 1940 (`https://archive-api.open-meteo.com/v1/archive`, con `start_date`/`end_date`; reanálisis ERA5 en malla, no estaciones). Puntos con `locations` [{lat, lon, name}] o `bbox` + `grid` [nx, ny] (centros de celda; máx. 100 puntos y 200 000 valores por consulta). Variables diarias (temperature_2m_max/min/mean, precipitation_sum, rain_sum, wind_speed_10m_max, wind_gusts_10m_max, shortwave_radiation_sum, et0_fao_evapotranspiration, sunshine_duration...) u horarias (`resolution="hourly"`).
+- Salida: capa de puntos "<nombre> (resumen)" con el valor agregado del periodo por variable (suma para precipitación/radiación/ET0, máximo, mínimo o media según el nombre), tabla "<nombre> (serie)" + CSV en `downloads`, y resumen al agente (unidades, estadística de zona, por punto, serie completa si hay ≤3 puntos y ≤72 pasos). Cuenta valores nulos, avisa de que los últimos ~5 días del histórico pueden estar incompletos y de que es un modelo en malla (no sustituye estaciones, p. ej. ONAMET). Atribución CC BY 4.0.
+- Está en `NET_TOOLS` y `DATA_WRITE_TOOLS` (respeta red desactivada y modo solo lectura). Ficha `open_meteo` del catálogo actualizada (verificada) con el uso de `weather_data`; el prompt del agente la prefiere para tiempo y clima. Tests: bloque 9g5 en test_v04.py; todas las suites pasan.
+- Pendiente: probar contra la API real (cuota 10 000 llamadas/día de uso no comercial; cada punto cuenta como una localización; formato de respuesta multi-punto como lista).
+
+## v0.5.0 (2026-12-02)
+- Módulo ASF DAAC / NASA Earthdata (radar SAR: Sentinel-1, ALOS PALSAR, UAVSAR, OPERA, NISAR...). Herramientas nuevas: `asf_search` (API pública `https://api.daac.asf.alaska.edu/services/search/param`, sin credenciales; filtros dataset/platform/processingLevel/beamMode/polarization/flightDirection/fechas/granule_list + bbox o WKT; carga las huellas como capa y devuelve nombre, fecha, bytes y URL de cada escena) y `asf_download` (URL https de asf.alaska.edu; confirmación; límite de descarga; carpeta `downloads`; `unzip` opcional).
+- Inicio de sesión: si no hay token, el plugin abre su propio cuadro (`EarthdataLoginDialog`: usuario, contraseña oculta, casilla "guardar token cifrado") mediante el hook `ToolBox.ask_login` (definido por el dock). También en Ajustes > Adjuntos y datos > "Cuenta de NASA Earthdata" (estado, iniciar/cerrar sesión). Módulo `edl.py`: POST a `https://urs.earthdata.nasa.gov/api/users/find_or_create_token` con Basic; se guarda solo el token (fuente `asf`) + usuario y caducidad; la contraseña no se guarda, no se registra y el modelo nunca la ve (el prompt le prohíbe pedirla o aceptarla en el chat).
+- Seguridad de red: el token (Bearer) solo va a dominios de asf.alaska.edu; `net.HttpJob(auth_hosts=...)` conserva la cabecera Authorization en redirecciones dentro de ASF y la retira al salir; respuestas HTML/JSON pequeñas se tratan como error (sesión inválida / EULA sin aceptar) y se borra el archivo; el token se oculta en mensajes de error; el contenido de ASF se marca como dato no confiable.
+- Catálogo: 47 fuentes (entrada `asf`, `verified: false`). Tests: bloque 9g4 en test_v04.py y 8b (GUI) en test_v04b.py; todas las suites pasan.
+- Límites conocidos: EULA de ASF debe aceptarse una vez en Vertex (search.asf.alaska.edu); el token no vale para bursts de Sentinel-1; Earthdata admite 2 tokens por cuenta (un tercero da 403); productos S1 de GBs frente al límite por defecto de 300 MB; sin probar contra ASF real.
+
+## v0.4.3 (2026-12-02)
+- Nueva herramienta `opentopography_dem`: descarga un MDE (GeoTIFF, EPSG:4326) de OpenTopography (`GET https://portal.opentopography.org/API/globaldem`, clave `API_Key` en la query) para un `bbox` y lo carga como capa raster en el grupo "Claude". `demtype`: COP30 (defecto), COP90, NASADEM, SRTMGL1/_E, SRTMGL3, AW3D30/_E, EU_DTM, SRTM15Plus, GEDI_L3, GEBCOIceTopo, GEBCOSubIceTopo.
+- Seguridad: confirmación previa (URL mostrada con `API_Key=***`), estimación de tamaño (float32 sin comprimir, cota aproximada) contra el límite de descarga, comprobación de que la respuesta es un TIFF (si no, error con el mensaje del servidor y sin archivo), y la clave se oculta de cualquier mensaje de error (`_request(..., secret=)`). Aviso en el resultado: casi todos son DSM; revisar datum vertical.
+- Entrada nueva en el catálogo (`verified: false`): urls api, elevacion_punto, portal, desarrolladores. La clave va en Ajustes > Adjuntos y datos > Claves de fuentes de datos.
+- El prompt del agente prefiere `opentopography_dem` (si hay clave) y, si no, `search_stac` en Planetary Computer.
+- Pendiente: probar con clave real (límites diarios del plan gratuito, tamaño máximo de bbox por dataset, tamaño real de los GeoTIFF).
+
+## v0.4.2 (2026-12-02)
+- Nueva herramienta `maplark_query`: OpenStreetMap vía API de MapLark (`GET https://api.maplark.com/v3/osm_features`, Bearer). Filtros: `tags` (obligatorio) + exactamente un filtro espacial (`bbox`, `location`+`radius` o `within=relation/<id>`), más `type`, `way_shape`, límites de área/longitud y `limit`. Carga capas separadas por geometría; avisa si el resultado se trunca (cabecera `X-Has-More`) y devuelve `X-Query-Hint`.
+- La clave se guarda por fuente (id `maplark`, Ajustes > Adjuntos y datos > Claves de fuentes de datos) y solo se envía a api.maplark.com. Entrada nueva en el catálogo (`verified: false` hasta probarla con clave real).
+- `net.HttpResult.headers` captura X-Returned, X-Has-More, X-Query-Hint.
+- El prompt del agente prefiere `maplark_query` (si hay clave) frente a `overpass_query`.
+- Pendiente: probar con la clave real (parámetro/Accept para elegir formato no documentado; el plugin pide `Accept: application/json` y espera GeoJSON), límites reales del plan gratuito y cuantía de créditos.
+
+## v0.4.1 (2026-11-29)
+- DeepSeek: nuevo id `deepseek-flash` (V4.1 Flash, acepta imágenes) como modelo por defecto; `deepseek-v4-flash`, `deepseek-v4-pro` y `deepseek-chat` siguen considerándose solo texto (forzable en Ajustes). Fuentes contradictorias sobre si `deepseek-v4-flash` ya se enruta al modelo nuevo.
+
+## v0.4.0 (2026-11-25)
+- Modelos: lista completa de Gemini (3.x/2.5, flash/pro/lite) y nuevo proveedor Qwen (DashScope, endpoint compatible con OpenAI) con selector de región (Singapur, EE. UU., Pekín, Hong Kong). La clave solo vale para la región donde se creó. Comprobación de clave con un chat mínimo si `/models` no existe.
+- Adjuntos: botón, arrastrar/soltar, pegar imagen. Imágenes (reducidas/comprimidas), PDF (nativo en Anthropic; texto con pypdf/fitz u otro extractor en el resto), Word/Excel/PowerPoint/ODF, texto/CSV. Archivos geoespaciales y ZIP con capas no se envían: se cargan por ruta (`/vsizip/`).
+- Captura del mapa (botón y herramienta `capture_map`); la imagen vuelve al modelo (tool_result con imagen; en OpenAI-compat se reenvía como mensaje de usuario).
+- Visión: heurística por nombre de modelo (`capabilities.py`) con forzado manual en Ajustes; se bloquea el envío de imágenes a modelos sin visión; imágenes de turnos antiguos se reemplazan por un aviso (`keep_image_turns`, por defecto 3).
+- Plataformas de datos: `catalog.json` con 44 fuentes (23 con URL sin verificar, marcadas) + catálogo propio (`custom_sources.json`). Herramientas: list_data_sources, fetch_url, inspect_service, search_stac (firma SAS de Planetary Computer), add_remote_layer, download_file, gbif_occurrences, overpass_query, open_in_browser.
+- Seguridad de red: solo https a sitios públicos, bloqueo de redes privadas/loopback/credenciales en URL y en redirecciones, sitios fuera del catálogo piden permiso, descargas con confirmación y límite de tamaño, ZIP sin zip-slip, tokens por fuente solo a los hosts de esa fuente (se retiran en redirecciones a otro host), contenido externo marcado como dato no confiable.
+- Tests: test_v04.py (catálogo, red simulada, herramientas) y test_v04b.py (adjuntos, adaptador, compactación, e2e, GUI offscreen); todas las anteriores siguen pasando.
+
+## v0.3.0 (2026-11-25)
+- Streaming SSE (Anthropic y chat/completions); se puede desactivar en Ajustes.
+- Processing en segundo plano con QgsProcessingAlgRunnerTask; progreso y cancelación.
+- Claves en el gestor de autenticación de QGIS (cifradas); fallback a claro con aviso.
+- Resultados en el grupo "Claude"; registro de acciones (actions.jsonl) con `processing.run(...)` reproducible.
+- Modo solo lectura; presupuesto por conversación (tokens / USD); tarifas introducidas por el usuario.
+- Compactación automática y manual del historial.
+
+## v0.2.0
+- Selector de proveedor: Anthropic, DeepSeek, OpenAI, Gemini, Groq, OpenRouter, Ollama, personalizado.
+- DeepSeek en modo thinking con herramientas exige devolver `reasoning_content` (se reenvía automáticamente).
+
+## v0.1.0
+- Panel de chat, bucle de agente, 11 herramientas (inspección, mapa, Processing, PyQGIS con confirmación).
+
+## Decisiones
+- Inicio de sesión con cuenta Claude.ai no permitido para apps de terceros: se usa API key de la Console.
+- "Todas las plataformas" = las que tienen API/servicio abierto; el resto queda como ficha con instrucciones, `open_in_browser` o descarga manual + adjuntar.
+- Google Earth Engine (AlphaEarth) no se integra: requiere cuenta de Google/Cloud; flujo = exportar recorte y adjuntar. (GEM-15 sí se integró en la v0.6.5 por un camino sin cuenta: COG públicos.)
+- HIFLD Open se dio de baja (ago-2025): solo copias congeladas (espejo NASA ArcGIS, Source Cooperative, DataLumos).
+- Credenciales de terceros (Earthdata): cuadro propio del plugin, contraseña solo para obtener un token, nunca al modelo ni a disco.
+- Otras vías evaluadas (sin implementar en el plugin): MCP de QGIS (plugin QGIS MCP de nkarasiak + Claude Desktop), ArcGIS Pro vía arcgis-mcp-bridge (requiere Pro 3.3+), RustGIS (`rustgis-cli mcp`).
+- Animaciones (v0.5.2): el renderizado de fotogramas usa lista de capas explícita y filtros temporales con `setSubsetString` en lugar del Controlador temporal de QGIS (que no maneja bien rásteres de épocas distintas ni campos de año entero); GIF con Pillow (ya incluido en QGIS), MP4 opcional con ffmpeg.
+- Animaciones con diseño (v0.6.0): el mapa lo renderiza QGIS y el panel (gráfica, contador, textos) se compone con Pillow, no con QgsLayout; así la maquetación se prueba fuera de QGIS. Las series de la gráfica se calculan una vez, de los propios datos, con la misma semántica que el filtro del mapa. La leyenda usa `QgsLegendRenderer` (no `QgsLayoutItemLegend`).
+
+## Pendiente
+- Validar en QGIS real (hasta ahora solo QGIS/red/proveedores simulados): sobre todo Qt6, redirecciones manuales de QgsNetworkAccessManager, `canvas.map().contentImage()`, capas COG remotas, WMTS/WFS/ArcGIS, drivers Parquet de GDAL, firma SAS, y `maplark_query` / `opentopography_dem` / `asf_search` / `asf_download` / `weather_data` con cuentas, claves y APIs reales.
+- `animate_layers`: probar con GHSL real (GHS-BUILT-S por épocas, recorte a la zona, `scale` 1e-6 y `zone_layer`) y con capas GeoPackage/shapefile con campo de fecha; probar el MP4 con ffmpeg instalado; probar en Qt6.
+- Confirmar las URL marcadas `verified: false` en `catalog.json` y revisar IDs de modelos Qwen/Gemini/DeepSeek (cambian con frecuencia).
+- Ideas siguientes: transiciones/interpolación entre fotogramas, simbología dependiente del tiempo, vista previa y render en segundo plano, recetas guardadas de animación, imageio-ffmpeg para MP4 sin instalar ffmpeg, animar series de rásteres de un STAC (Sentinel-2, CHIRPS) por fecha, más herramientas (zonal, raster calc), meteorología raster (CHIRPS, NASA POWER, ERA5 vía CDS), exportar análisis como script/informe, instrucciones por proyecto, recetas guiadas, cliente DuckDB/Overture, cliente Earth Engine opcional.

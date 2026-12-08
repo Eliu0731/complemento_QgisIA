@@ -1,0 +1,498 @@
+    # ================================================================ dominicana
+    # topo_rd, sgn_geologia, arcgis_hub, iderd_geoservicios (v0.6.6)
+    DR_UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) QGIS-Claude-Agent"}
+
+    def _dr_add_geojson(self, feats, name, prefix):
+        fd, path = tempfile.mkstemp(prefix=prefix, suffix=".geojson", dir=geodata.data_dir("downloads"))
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump({"type": "FeatureCollection", "features": feats}, fh)
+        out = {"archivo": path, "bytes": os.path.getsize(path)}
+        layer = QgsVectorLayer(path, name, "ogr")
+        if layer.isValid():
+            add_result_layer(layer)
+            out["capa"] = _layer_summary(layer)
+        else:
+            out["capa"] = "El archivo se creo pero QGIS no pudo abrirlo; usa add_layer con la ruta."
+        return out
+
+    @staticmethod
+    def _dr_ok(pending, fn):
+        """Envuelve un callback de red: ignora si se cancelo y convierte DominicanaError en error de herramienta."""
+        def inner(res):
+            if pending._result is not None:
+                return
+            try:
+                return fn(res)
+            except dominicana.DominicanaError as exc:
+                raise ToolError(str(exc))
+        return inner
+
+    # ------------------------------------------------------------ hojas topograficas y geologicas
+    def _tool_topo_rd(self, args):
+        return self._dr_sheets(args, "topo")
+
+    def _tool_sgn_geologia(self, args):
+        return self._dr_sheets(args, "sgn")
+
+    def _dr_sheets(self, args, fam):
+        dm = dominicana
+        topo = fam == "topo"
+        action = (args.get("action") or "").strip().lower() or ("download" if args.get("sheets") else "list")
+        if action not in ("list", "download"):
+            raise ToolError("action debe ser list o download.")
+        try:
+            bbox = dm.parse_bbox(args["bbox"]) if args.get("bbox") is not None else None
+            dpi = int(args["dpi"]) if args.get("dpi") not in (None, "") else None
+        except dm.DominicanaError as exc:
+            raise ToolError(str(exc))
+        except (TypeError, ValueError):
+            raise ToolError("dpi debe ser un numero entero.")
+        if dpi is not None and not 72 <= dpi <= 600:
+            raise ToolError("dpi debe estar entre 72 y 600.")
+        sheets_arg = args.get("sheets")
+        if isinstance(sheets_arg, str):
+            sheets_arg = [x for x in re.split(r"[,;]+", sheets_arg) if x.strip()]
+        query = (args.get("query") or "").strip() or None
+        convert = args.get("convert") is not False
+        label = "Topografico 1:50.000 (NGA E733)" if topo else "Geologia 1:50.000 (SGN)"
+        cita = dm.CITA_NGA if topo else dm.CITA_SGN
+        prefix = "topo50" if topo else "geo50"
+        host_url = dm.TOPO_USGS_BASE if topo else dm.SGN_INDEX
+        self._gate(host_url)
+        if action == "download":
+            if not (sheets_arg or query or bbox):
+                raise ToolError("Indica 'sheets' (codigos o nombres), 'query' o 'bbox' para elegir las hojas. Usa action='list' para ver el catalogo.")
+            ok, _ = self.confirm(
+                "Descargar hojas " + ("topograficas" if topo else "geologicas"),
+                (args.get("reason") or "Descarga de hojas 1:50.000 solicitada por el agente.")
+                + f"\nSeleccion: {sheets_arg or query or list(bbox)} (maximo {dm.MAX_SHEETS} hojas; 5-20 MB cada una).\nLimite de tamano por archivo: {settings.max_download_mb()} MB.",
+                host_url,
+                False,
+            )
+            if not ok:
+                raise ToolError("El usuario rechazo la descarga. No la reintentes sin preguntar.")
+        pending, state = self._pending()
+
+        def finish_list(sheets):
+            sel = dm.find_sheets(sheets, query=query, bbox=bbox, codes=sheets_arg)
+            out = {"fuente": label, "total_hojas": len(sheets), "seleccionadas": len(sel), "cita": cita}
+            if query or bbox or sheets_arg:
+                out["hojas"] = [{"hoja": s["codigo"], "nombre": s["nombre"], "bbox_aprox": s["bbox"], "url": s["url"]} for s in sel[:60]]
+                if len(sel) > 60:
+                    out["aviso"] = f"Se muestran 60 de {len(sel)}: acota con query o bbox."
+            else:
+                out["hojas"] = [f"{s['codigo']} {s['nombre']}" for s in sheets]
+            out["nota"] = "bbox_aprox sale de la rejilla de la serie (el recuadro exacto va dentro del PDF). " + ("La pagina de la Univ. de Texas tiene un control anti-bots y no se usa; las hojas se bajan de la tienda del USGS: " + dm.TOPO_UT_PAGE if topo else "Indice del SGN: " + dm.SGN_INDEX_PDF)
+            out["siguiente"] = "Para descargar: " + ("topo_rd" if topo else "sgn_geologia") + " action='download' sheets=['<hoja>'] (maximo %d por llamada)." % dm.MAX_SHEETS
+            pending.complete(geodata.untrusted(_dump(out, 12000), urlparse(host_url).hostname), False)
+
+        def start_download(sheets):
+            sel = dm.find_sheets(sheets, query=query, bbox=bbox, codes=sheets_arg)
+            if not sel:
+                return pending.complete("Ninguna hoja coincide con la seleccion. Usa action='list' con query o bbox.", True)
+            if len(sel) > dm.MAX_SHEETS:
+                return pending.complete(f"La seleccion tiene {len(sel)} hojas (maximo {dm.MAX_SHEETS} por llamada): " + ", ".join(s["codigo"] for s in sel[:20]) + ". Pide menos, por 'sheets'.", True)
+            folder = geodata.data_dir("downloads")
+            max_mb = settings.max_download_mb()
+            dests = []
+            for s in sel:
+                slug = re.sub(r"[^a-z0-9]+", "_", dm.norm(s["nombre"])).strip("_")
+                dests.append((s, os.path.join(folder, geodata.safe_filename(f"{prefix}_{s['codigo']}_{slug}.pdf", prefix + ".pdf"))))
+            idx = {"i": 0}
+            notes = []
+
+            def next_file():
+                if pending._result is not None:
+                    return
+                if idx["i"] >= len(dests):
+                    return convert_all()
+                s, dest = dests[idx["i"]]
+                if os.path.exists(dest) and os.path.getsize(dest) > 100000:
+                    with open(dest, "rb") as fh:
+                        if fh.read(5) == b"%PDF-":
+                            notes.append(f"{s['codigo']}: ya estaba descargada, se reutiliza")
+                            idx["i"] += 1
+                            return next_file()
+
+                def got(res):
+                    if pending._result is not None:
+                        return
+                    with open(res.path, "rb") as fh:
+                        okpdf = fh.read(5) == b"%PDF-"
+                    if not okpdf:
+                        try:
+                            os.remove(res.path)
+                        except OSError:
+                            pass
+                        raise ToolError(f"{s['nombre']}: el servidor no devolvio un PDF (puede haber un control anti-bots o la hoja no esta disponible).")
+                    idx["i"] += 1
+                    pending.relay_progress(100.0 * idx["i"] / (len(dests) + (1 if convert else 0)))
+                    next_file()
+
+                self._request(pending, state, s["url"], got, f"{s['nombre']}", headers=dict(self.DR_UA, Accept="application/pdf,*/*"), max_bytes=max_mb * 1_000_000, to_file=dest, timeout_ms=600000)
+
+            def convert_all():
+                out = {"fuente": label, "hojas": [], "cita": cita}
+                if not convert:
+                    out["hojas"] = [{"hoja": s["codigo"], "nombre": s["nombre"], "pdf": d, "bytes": os.path.getsize(d)} for s, d in dests]
+                    out["avisos"] = notes + ["Se guardaron solo los PDF (convert=false). Para cargarlos: repite con convert=true."]
+                    return pending.complete(geodata.untrusted(_dump(out, 8000), urlparse(host_url).hostname), False)
+
+                def work(task):
+                    from osgeo import gdal
+
+                    res = []
+                    for k, (s, d) in enumerate(dests):
+                        tif = d[:-4] + ".tif"
+                        try:
+                            info = dm.pdf_to_geotiff(d, tif, gdal, dpi=dpi, progress=lambda p, k=k: task.setProgress((k + p / 100.0) / len(dests) * 100.0), cancelled=task.isCanceled)
+                            res.append({"s": s, "pdf": d, "tif": tif, "info": info})
+                        except dm.DominicanaError as exc:
+                            try:
+                                os.remove(tif)
+                            except OSError:
+                                pass
+                            res.append({"s": s, "pdf": d, "error": str(exc)})
+                            if task.isCanceled():
+                                break
+                    return res
+
+                def finished(exc, value=None):
+                    if pending._result is not None:
+                        return
+                    if exc is not None or not value:
+                        return pending.complete("No se pudo convertir las hojas: " + (str(exc).strip()[:400] if exc is not None else "sin resultado"), True)
+
+                    def ok():
+                        failed = []
+                        for r in value:
+                            s = r["s"]
+                            row = {"hoja": s["codigo"], "nombre": s["nombre"], "pdf": r["pdf"]}
+                            if "error" in r:
+                                row["error"] = r["error"]
+                                failed.append(s["codigo"])
+                            else:
+                                row.update({"archivo": r["tif"], "bytes": os.path.getsize(r["tif"]), "tamano_px": [r["info"]["ancho"], r["info"]["alto"]], "resolucion_m": r["info"]["resolucion_m"]})
+                                if r["info"].get("nota"):
+                                    notes.append(f"{s['codigo']}: {r['info']['nota']}")
+                                layer = QgsRasterLayer(r["tif"], f"{s['nombre']} {s['hoja']} - {label}")
+                                if layer.isValid():
+                                    add_result_layer(layer)
+                                    row["capa"] = _layer_summary(layer)
+                                else:
+                                    row["capa"] = "El GeoTIFF se creo pero QGIS no pudo abrirlo; usa add_layer con la ruta."
+                            out["hojas"].append(row)
+                        out["avisos"] = notes + ["Son mapas impresos escaneados (raster RGBA): incluyen marco, leyenda y margen; el CRS es el UTM del propio PDF (normalmente EPSG:32619).",
+                                                 "Los PDF originales se conservan junto a los GeoTIFF."]
+                        if failed:
+                            out["avisos"].append("No se pudieron convertir: " + ", ".join(failed))
+                        pending.complete(geodata.untrusted(_dump(out, 9000), urlparse(host_url).hostname), False)
+
+                    self._guard(pending, ok)
+
+                task = QgsTask.fromFunction("Convirtiendo hojas 1:50.000 a GeoTIFF", work, on_finished=finished)
+                state["job"] = task
+                pending.keepalive = (state, task, dests)
+                try:
+                    task.progressChanged.connect(pending.relay_progress)
+                except Exception:
+                    pass
+                QgsApplication.taskManager().addTask(task)
+
+            next_file()
+
+        def have_sheets(sheets):
+            try:
+                (finish_list if action == "list" else start_download)(sheets)
+            except dm.DominicanaError as exc:
+                raise ToolError(str(exc))
+
+        if topo:
+            sheets = dm.topo_sheets()
+            if action == "list":
+                try:
+                    finish_list(sheets)
+                except dm.DominicanaError as exc:
+                    raise ToolError(str(exc))
+                return pending
+            try:
+                start_download(sheets)
+            except dm.DominicanaError as exc:
+                raise ToolError(str(exc))
+            return pending
+        hit = dm.cache_get(("sgn", "index"))
+        if hit is not None:
+            self._guard(pending, lambda: have_sheets(hit))
+            return pending
+
+        def index_ok(res):
+            sheets = dm.parse_sgn_index(res.text())
+            dm.cache_put(("sgn", "index"), sheets)
+            have_sheets(sheets)
+
+        self._request(pending, state, dm.SGN_INDEX, self._dr_ok(pending, index_ok), "sgn.gob.do", headers=dict(self.DR_UA, Accept="text/html"), max_bytes=3_000_000, timeout_ms=60000)
+        return pending
+
+    # ------------------------------------------------------------ ArcGIS Hub (SIUBEN y otros)
+    def _tool_arcgis_hub(self, args):
+        dm = dominicana
+        action = (args.get("action") or "").strip().lower() or ("load" if (args.get("item") or args.get("url")) else "search")
+        if action not in ("search", "info", "load"):
+            raise ToolError("action debe ser search, info o load.")
+        try:
+            host = dm.hub_host(args.get("site"))
+            bbox = dm.parse_bbox(args["bbox"]) if args.get("bbox") is not None else None
+            where = dm.check_where(args.get("where"))
+            max_feat = max(1, min(int(args.get("max_features") or 20000), 100000))
+            layer_no = int(args.get("layer") or 0)
+        except dm.DominicanaError as exc:
+            raise ToolError(str(exc))
+        except (TypeError, ValueError):
+            raise ToolError("max_features y layer deben ser numeros enteros.")
+        item_key = (args.get("item") or "").strip()
+        direct = (args.get("url") or "").strip()
+        if action in ("info", "load") and not (item_key or direct):
+            raise ToolError("Indica 'item' (id o titulo, ver action='search') o 'url' de un FeatureServer.")
+        if direct:
+            try:
+                direct = dm.layer_url(direct, layer_no)
+            except dm.DominicanaError as exc:
+                raise ToolError(str(exc))
+            self._gate(direct)
+        self._gate(f"https://{host}/")
+        if action == "load":
+            ok, _ = self.confirm(
+                "Descargar datos de ArcGIS Hub",
+                (args.get("reason") or "Descarga de entidades solicitada por el agente.")
+                + f"\nConjunto: {item_key or direct}\nFiltro: {where or 'ninguno'}; bbox: {list(bbox) if bbox else 'no'}; hasta {max_feat} entidades.",
+                direct or f"https://{host}/",
+                False,
+            )
+            if not ok:
+                raise ToolError("El usuario rechazo la descarga. No la reintentes sin preguntar.")
+        pending, state = self._pending()
+        hdr = {"Accept": "application/json", **self.DR_UA}
+
+        def get_items(cb):
+            hit = dm.cache_get(("hub", host))
+            if hit is not None:
+                return cb(hit)
+            acc = []
+
+            def page(start):
+                def ok(res):
+                    items, nxt, total = dm.parse_hub_page(res.text())
+                    acc.extend(items)
+                    if nxt and items and len(acc) < dm.HUB_PAGE * dm.HUB_MAX_PAGES:
+                        return page(len(acc) + 1)
+                    dm.cache_put(("hub", host), acc)
+                    cb(acc)
+
+                self._request(pending, state, dm.hub_search_url(host, start), self._dr_ok(pending, ok), host, headers=hdr, max_bytes=20_000_000, timeout_ms=90000)
+
+            page(None)
+
+        def pick(items):
+            key = dm.norm(item_key)
+            raw = item_key.split("_")[0]
+            cands = [i for i in items if i["id"] and (i["id"] == item_key or i["id"].split("_")[0] == raw)]
+            if not cands:
+                cands = [i for i in items if dm.norm(i["titulo"]) == key] or [i for i in items if key and key in dm.norm(i["titulo"])]
+            fs = [i for i in cands if i["tipo"] == "Feature Service" and i["url"]]
+            if not fs and cands:
+                titles = {dm.norm(i["titulo"]) for i in cands}
+                fs = [i for i in items if i["tipo"] == "Feature Service" and i["url"] and dm.norm(i["titulo"]) in titles]
+            if len(fs) > 1:
+                exact = [i for i in fs if dm.norm(i["titulo"]) == key]
+                if exact:
+                    fs = exact
+            if not fs:
+                raise ToolError(f"No encontre un servicio de entidades para '{item_key}'. Usa action='search' (type='feature service') y copia el id.")
+            if len(fs) > 1:
+                raise ToolError("Hay varios candidatos; repite con el id exacto: " + "; ".join(f"{i['id']} = {i['titulo']}" for i in fs[:8]))
+            return fs[0]
+
+        def run_info(lurl, title):
+            def got_info(res):
+                info = dm.parse_layer_info(res.text())
+
+                def got_count(res2):
+                    info["entidades"] = dm.parse_count(res2.text())
+                    out = {"conjunto": title, "url_capa": lurl, **info, "siguiente": "Para descargar: arcgis_hub action='load' con el mismo item/url (filtra con where o bbox si son muchas).", "cita": dm.CITA_HUB}
+                    pending.complete(geodata.untrusted(_dump(out, 8000), host), False)
+
+                self._request(pending, state, dm.arcgis_query_url(lurl, where, bbox, count_only=True), self._dr_ok(pending, got_count), host, headers=hdr, max_bytes=2_000_000, timeout_ms=60000)
+
+            self._request(pending, state, lurl + "?f=json", self._dr_ok(pending, got_info), host, headers=hdr, max_bytes=3_000_000, timeout_ms=60000)
+
+        def run_load(lurl, title):
+            def got_info(res):
+                info = dm.parse_layer_info(res.text())
+
+                def got_count(res2):
+                    count = dm.parse_count(res2.text())
+                    if count == 0:
+                        return pending.complete("El filtro no devolvio ninguna entidad. Revisa los campos con action='info' y el 'where'/bbox.", True)
+                    total = min(count, max_feat)
+                    page_size = max(1, min(int(info["max_por_peticion"]), 1000))
+                    feats = []
+
+                    def nxt():
+                        if pending._result is not None:
+                            return
+                        if len(feats) >= total:
+                            return finish()
+                        url = dm.arcgis_query_url(lurl, where, bbox, offset=len(feats), count=min(page_size, total - len(feats)))
+                        self._request(pending, state, url, self._dr_ok(pending, got_page), host, headers=hdr, max_bytes=80_000_000, timeout_ms=240000)
+
+                    def got_page(res3):
+                        fs, more = dm.parse_feature_page(res3.text())
+                        if not fs:
+                            return finish()
+                        feats.extend(fs[: max(0, total - len(feats))])
+                        pending.relay_progress(100.0 * len(feats) / max(total, 1))
+                        nxt()
+
+                    def finish():
+                        name = args.get("name") or title or "ArcGIS Hub"
+                        out = {"conjunto": title, "url_capa": lurl, "entidades_servicio": count, "entidades_descargadas": len(feats), "filtro": where, "bbox": list(bbox) if bbox else None}
+                        out.update(self._dr_add_geojson(feats, name, "hub_"))
+                        out["resumen"] = dm.summarize_features(feats)
+                        out["avisos"] = ["Datos agregados (porcentajes/conteos por unidad territorial) del propietario del servicio: cita la fuente, el indicador y la fecha de consulta."]
+                        if count > len(feats):
+                            out["avisos"].append(f"Se descargaron {len(feats)} de {count} entidades (max_features). Filtra con where o bbox, o sube max_features (tope 100000).")
+                        out["cita"] = dm.CITA_HUB
+                        pending.complete(geodata.untrusted(_dump(out, 8000), host), False)
+
+                    nxt()
+
+                self._request(pending, state, dm.arcgis_query_url(lurl, where, bbox, count_only=True), self._dr_ok(pending, got_count), host, headers=hdr, max_bytes=2_000_000, timeout_ms=60000)
+
+            self._request(pending, state, lurl + "?f=json", self._dr_ok(pending, got_info), host, headers=hdr, max_bytes=3_000_000, timeout_ms=60000)
+
+        def with_target(lurl, title):
+            (run_info if action == "info" else run_load)(lurl, title)
+
+        if direct:
+            with_target(direct, direct.split("/")[-3])
+            return pending
+
+        def items_ready(items):
+            try:
+                items_ready_(items)
+            except dm.DominicanaError as exc:
+                raise ToolError(str(exc))
+
+        def items_ready_(items):
+            if action == "search":
+                found = dm.filter_hub(items, args.get("query"), args.get("type"), args.get("level"))
+                by_type = Counter(i["tipo"] for i in found)
+                rows = [{"id": i["id"], "tipo": i["tipo"], "titulo": i["titulo"], "nivel": dm.hub_level(i["titulo"]), "url": i["url"] or None} for i in found[:60]]
+                out = {"sitio": host, "total_catalogo": len(items), "coinciden": len(found), "por_tipo": dict(by_type), "resultados": rows,
+                       "siguiente": "arcgis_hub action='info' o 'load' con item=<id o titulo> (usa los de tipo Feature Service; los Shapefile tienen el mismo titulo como servicio).", "cita": dm.CITA_HUB}
+                if len(found) > 60:
+                    out["aviso"] = f"Se muestran 60 de {len(found)}: acota con query, type o level."
+                return pending.complete(geodata.untrusted(_dump(out, 12000), host), False)
+            it = pick(items)
+            try:
+                lurl = dm.layer_url(it["url"], layer_no)
+            except dm.DominicanaError as exc:
+                raise ToolError(str(exc))
+            self._gate(lurl)
+            with_target(lurl, it["titulo"])
+
+        get_items(lambda items: self._guard(pending, lambda: items_ready(items)))
+        return pending
+
+    # ------------------------------------------------------------ IDERD / SINI (GeoServer)
+    def _tool_iderd_geoservicios(self, args):
+        dm = dominicana
+        action = (args.get("action") or "").strip().lower() or ("load" if args.get("layer") else "services")
+        if action not in ("services", "layers", "load"):
+            raise ToolError("action debe ser services, layers o load.")
+        if action == "services":
+            out = {"servicios": dm.GEO_SERVICES, "capas_wfs": "action='layers' service='iderd' | 'sini'",
+                   "uso": "Ver sin descargar: add_remote_layer kind='wms' url=<.../geoserver/ows> layer=<nombre>. Descargar: iderd_geoservicios action='load'.", "cita": dm.CITA_IDE}
+            return _dump(out, 6000)
+        try:
+            ide = dm.ide_name(args.get("service"))
+            bbox = dm.parse_bbox(args["bbox"]) if args.get("bbox") is not None else None
+            cql = dm.check_cql(args.get("cql"))
+            max_feat = max(1, min(int(args.get("max_features") or dm.WFS_DEFAULT_FEATURES), dm.WFS_MAX_FEATURES))
+            typename = dm.check_typename(args.get("layer")) if action == "load" else None
+        except dm.DominicanaError as exc:
+            raise ToolError(str(exc))
+        except (TypeError, ValueError):
+            raise ToolError("max_features debe ser un numero entero.")
+        host = urlparse(dm.IDE_OWS[ide]).hostname
+        self._gate(dm.IDE_OWS[ide])
+        if action == "load":
+            ok, _ = self.confirm(
+                "Descargar capa WFS (IDERD/SINI)",
+                (args.get("reason") or "Descarga de una capa vectorial solicitada por el agente.") + f"\nCapa: {typename}\nFiltro: {cql or 'ninguno'}; bbox: {list(bbox) if bbox else 'no'}; hasta {max_feat} entidades.",
+                dm.IDE_OWS[ide],
+                False,
+            )
+            if not ok:
+                raise ToolError("El usuario rechazo la descarga. No la reintentes sin preguntar.")
+        pending, state = self._pending()
+        hdr = dict(self.DR_UA, Accept="application/json,text/xml,*/*")
+
+        def caps(cb):
+            hit = dm.cache_get(("wfs", ide))
+            if hit is not None:
+                return cb(hit)
+
+            def ok(res):
+                layers = dm.parse_wfs_capabilities(res.text())
+                dm.cache_put(("wfs", ide), layers)
+                cb(layers)
+
+            self._request(pending, state, dm.wfs_capabilities_url(ide), self._dr_ok(pending, ok), host, headers=hdr, max_bytes=8_000_000, timeout_ms=90000)
+
+        if action == "layers":
+            def listed(layers):
+                q = dm.norm(args.get("query") or "")
+                sel = [l for l in layers if not q or q in dm.norm(l["capa"] + " " + l["titulo"])]
+                out = {"servicio": ide, "url_ows": dm.IDE_OWS[ide], "total": len(layers), "coinciden": len(sel), "capas": sel[:80],
+                       "siguiente": "Descargar: iderd_geoservicios action='load' service='%s' layer='<capa>'. Ver: add_remote_layer kind='wms' url='%s' layer='<capa>'." % (ide, dm.IDE_OWS[ide]), "cita": dm.CITA_IDE}
+                pending.complete(geodata.untrusted(_dump(out, 12000), host), False)
+
+            caps(lambda layers: self._guard(pending, lambda: listed(layers)))
+            return pending
+        feats = []
+        page_size = min(5000, max_feat)
+
+        def nxt():
+            if pending._result is not None:
+                return
+            want = min(page_size, max_feat - len(feats))
+            url = dm.wfs_getfeature_url(ide, typename, bbox, cql, want, start=len(feats) or None)
+            self._request(pending, state, url, self._dr_ok(pending, got_page), host, headers=hdr, max_bytes=100_000_000, timeout_ms=300000)
+
+        def got_page(res):
+            fs, matched = dm.parse_wfs_features(res.text())
+            feats.extend(fs)
+            pending.relay_progress(100.0 * len(feats) / max(max_feat if not matched else min(matched, max_feat), 1))
+            if fs and len(fs) >= page_size and len(feats) < max_feat and (not matched or len(feats) < matched):
+                return nxt()
+            finish(matched)
+
+        def finish(matched):
+            if not feats:
+                return pending.complete("La capa no devolvio entidades con ese filtro/bbox. Revisa el nombre con action='layers' y el filtro.", True)
+            name = args.get("name") or typename.split(":")[-1]
+            out = {"servicio": ide, "capa_wfs": typename, "filtro_cql": cql, "bbox": list(bbox) if bbox else None, "entidades_descargadas": len(feats)}
+            if matched:
+                out["entidades_en_servicio_con_filtro"] = matched
+            out.update(self._dr_add_geojson(feats, name, f"{ide}_"))
+            out["resumen"] = dm.summarize_features(feats)
+            out["avisos"] = ["Geometrias en EPSG:4326 (el servicio las reproyecta desde su CRS nativo).", "Cita a la IDERD/SINI y a la institucion productora de la capa."]
+            if matched and matched > len(feats):
+                out["avisos"].append(f"Se descargaron {len(feats)} de {matched}: sube max_features (tope {dm.WFS_MAX_FEATURES}) o filtra con bbox/cql.")
+            out["cita"] = dm.CITA_IDE
+            pending.complete(geodata.untrusted(_dump(out, 8000), host), False)
+
+        nxt()
+        return pending
+

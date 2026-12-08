@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Copias de seguridad que crean los parches dentro de una instalación
+_backup_*/
+
+# Datos y secretos de un perfil de QGIS real: nunca al repositorio
+downloads/
+actions.jsonl
+custom_sources.json
+*.env
+.env*
+*.pem
+*.key
+
+# Archivos de trabajo
+*.bak
+*.bak_*
+*.zip

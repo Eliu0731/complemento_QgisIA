@@ -1,0 +1,23 @@
+    {
+        "name": "portal_geoestadistico",
+        "description": "Accede a TODOS los datos del Portal Geoestadistico de la ONE de la Republica Dominicana (portalgeoestadistico.one.gob.do; sin clave): unos 340 indicadores estadisticos (X Censo 2022 y censos historicos, demograficos y sociales, estadisticas vitales, economicas, de genero, ambientales, marco geoestadistico...) y unas 45 capas geograficas (limites de regiones, provincias, municipios, distritos municipales, secciones, barrios y parajes 2010/2021, sismos, areas protegidas SINAP, hidrografia, vias, centros de salud y educativos, manzanas, huracanes...). Acciones: 'search' (por defecto): busca indicadores y capas por texto (query) o, sin query, lista los temas; 'info': ficha de un indicador (definicion, unidad, dimensiones con sus valores y capa de limites asociada); 'indicator': descarga un indicador, lo une a la capa de limites de su dimension territorial (por id, como hace el portal) y lo carga en QGIS como capa poligonal con una columna por periodo/categoria (v_...), simbolizada en 5 clases por cuantiles, ademas de un CSV largo; 'layer': descarga una capa geografica del GeoNode por WFS (nombre 'geonode:xxx' o texto del titulo) con bbox/cql_filter opcionales. Un indicador sin dimension territorial (o con territorio sin capa) se guarda como tabla. Si el indicador tiene mas de 80 combinaciones periodo x categoria, acota con 'filters' (por ejemplo {\"Anos\": [\"2022\"], \"Sexo\": \"Mujeres\"}) o latest=true (ultimo periodo). Flujo recomendado: search -> info -> indicator. Cita siempre 'Oficina Nacional de Estadistica (ONE), Portal Geoestadistico' y di el periodo de los datos; los valores son los publicados por la ONE (no los recalcules).",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["search", "info", "indicator", "layer"], "description": "Por defecto: indicator si hay indicator_id, layer si hay layer, si no search"},
+                "query": {"type": "string", "description": "search: palabras a buscar (todas deben aparecer), por ejemplo 'pobreza provincia' o 'sismos'"},
+                "kind": {"type": "string", "enum": ["all", "indicators", "layers"], "description": "search: que buscar (por defecto all)"},
+                "max_results": {"type": "integer", "description": "search: maximo de resultados por tipo (1-50, por defecto 15)"},
+                "indicator_id": {"type": "integer", "description": "info / indicator: id del indicador (sale de search)"},
+                "filters": {"type": "object", "description": "indicator: {dimension: valor o lista de valores}; la dimension por nombre o id y el valor por nombre, codigo o id (ver info)"},
+                "latest": {"type": "boolean", "description": "indicator: quedarse solo con el ultimo periodo disponible"},
+                "geo_dimension": {"type": "string", "description": "indicator: dimension territorial a usar si hay varias con capa (nombre o id)"},
+                "style": {"type": "boolean", "description": "indicator: simbolizar por cuantiles el ultimo campo numerico (por defecto true)"},
+                "layer": {"type": "string", "description": "layer: nombre de capa 'geonode:xxx', pk o parte del titulo"},
+                "bbox": {"type": "array", "items": {"type": "number"}, "description": "layer: [oeste, sur, este, norte] en grados"},
+                "cql_filter": {"type": "string", "description": "layer: filtro CQL de GeoServer, por ejemplo \"name_es='SANTIAGO'\""},
+                "max_features": {"type": "integer", "description": "layer: tope de entidades (por defecto 50000, maximo 200000)"},
+                "name": {"type": "string", "description": "Nombre de la capa en QGIS"},
+            },
+        },
+    },

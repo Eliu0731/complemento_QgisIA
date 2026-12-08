@@ -1,0 +1,320 @@
+    # ================================================================ portal_geoestadistico
+    def _tool_portal_geoestadistico(self, args):
+        po = portalone
+        action = (args.get("action") or "").strip().lower()
+        if not action:
+            action = "indicator" if args.get("indicator_id") else ("layer" if args.get("layer") else "search")
+        if action not in ("search", "info", "indicator", "layer"):
+            raise ToolError("action debe ser search, info, indicator o layer.")
+        if action in ("info", "indicator") and not args.get("indicator_id"):
+            raise ToolError("Falta indicator_id: busca el indicador con action='search'.")
+        if action == "layer" and not args.get("layer"):
+            raise ToolError("Falta 'layer': busca la capa con action='search' (kind='layers').")
+        try:
+            ind_id = int(args["indicator_id"]) if args.get("indicator_id") else None
+            limit_n = max(1, min(int(args.get("max_results") or 15), 50))
+            max_feat = max(1, min(int(args.get("max_features") or 50000), po.WFS_MAX_FEATURES))
+        except (TypeError, ValueError):
+            raise ToolError("indicator_id, max_results y max_features deben ser numeros enteros.")
+        bbox = args.get("bbox")
+        if bbox is not None and (not isinstance(bbox, (list, tuple)) or len(bbox) != 4):
+            raise ToolError("bbox debe ser [oeste, sur, este, norte].")
+        filters = args.get("filters")
+        if filters is not None and not isinstance(filters, dict):
+            raise ToolError("filters debe ser un objeto {dimension: valor o lista de valores}.")
+        self._gate(po.API)
+        self._gate(po.GEO)
+        pending, state = self._pending()
+        out = {}
+
+        def fetch_json(url, cb, key=None, max_bytes=40_000_000):
+            hit = po.cache_get(key) if key else None
+            if hit is not None:
+                return cb(hit)
+            job = self._job(url, state, max_bytes=max_bytes, timeout_ms=180000, headers={"Accept": "application/json"})
+            job.progress.connect(pending.relay_progress)
+
+            def finished(res):
+                if pending._result is not None:      # cancelado por el usuario
+                    return
+                if not res.ok:
+                    return pending.complete(f"{urlparse(url).netloc}: {res.error}", True)
+
+                def ok():
+                    try:
+                        data = po.parse_json(res.text(), urlparse(url).path)
+                        if key:
+                            po.cache_put(key, data)
+                        cb(data)
+                    except po.PortalError as exc:
+                        raise ToolError(str(exc))
+
+                self._guard(pending, ok)
+
+            job.done.connect(finished)
+            job.start()
+
+        def safe(fn):
+            try:
+                return fn()
+            except po.PortalError as exc:
+                raise ToolError(str(exc))
+
+        def unique_path(directory, name):
+            path = os.path.join(directory, geodata.safe_filename(name, "portal"))
+            stem, ext = os.path.splitext(path)
+            n = 1
+            while os.path.exists(path):
+                n += 1
+                path = f"{stem}_{n}{ext}"
+            return path
+
+        def write_geojson(gj, prefix):
+            fd, path = tempfile.mkstemp(prefix=prefix, suffix=".geojson", dir=geodata.data_dir())
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(gj, fh)
+            return path
+
+        def style_graduated(layer, field):
+            try:
+                from qgis.PyQt.QtGui import QColor
+                from qgis.core import QgsGradientColorRamp, QgsGraduatedSymbolRenderer, QgsSymbol
+
+                ramp = QgsGradientColorRamp(QColor("#ffffb2"), QColor("#bd0026"))
+                symbol = QgsSymbol.defaultSymbol(layer.geometryType())
+                renderer = QgsGraduatedSymbolRenderer.createRenderer(layer, field, 5, QgsGraduatedSymbolRenderer.Quantile, symbol, ramp)
+                layer.setRenderer(renderer)
+                layer.triggerRepaint()
+                return True
+            except Exception:
+                return False
+
+        def fetch_wfs(typename, cb):
+            pages, total = [], {"n": 0}
+
+            def step(start):
+                size = min(po.WFS_PAGE, max_feat - total["n"])
+                url = safe(lambda: po.u_wfs(typename, bbox, args.get("cql_filter"), size, start))
+                fetch_json(url, lambda data: got(data, start, size), None, po.WFS_MAX_BYTES)
+
+            def got(data, start, size):
+                feats = data.get("features") if isinstance(data, dict) else None
+                if feats is None:
+                    raise ToolError("El GeoServer no devolvio entidades: revisa el nombre de la capa o el filtro.")
+                pages.append(data)
+                total["n"] += len(feats)
+                if len(feats) >= size and total["n"] < max_feat:
+                    return step(start + len(feats))
+                cb(po.merge_wfs(pages), len(feats) >= size and total["n"] >= max_feat)
+
+            step(0)
+
+        CITA = "Oficina Nacional de Estadistica (ONE), Portal Geoestadistico (portalgeoestadistico.one.gob.do). Revisa la ficha del indicador o capa en el portal para la licencia y las notas."
+
+        # ------------------------------------------------------------ search
+        def do_search():
+            query = (args.get("query") or "").strip()
+            kind = args.get("kind") or "all"
+
+            def layers_step():
+                if kind == "indicators":
+                    return finish_search()
+                fetch_json(po.u_datasets(), got_layers, "datasets")
+
+            def got_layers(payload):
+                items = safe(lambda: po.parse_datasets(payload))
+                hits = po.search_items(items, query, ["titulo", "resumen", "categoria", "palabras", "capa"], limit_n)
+                out["total_capas"] = len(items)
+                out["capas"] = [{"capa": h["capa"], "titulo": h["titulo"], "categoria": h["categoria"], "fecha": h["fecha"]} for h in hits]
+                finish_search()
+
+            def got_tree(payload, items):
+                paths = safe(lambda: po.tree_paths(payload))
+                pool = [i for i in items if i["publicado"]]
+                for i in pool:
+                    i["tema"] = paths.get(int(i["id"]), "")
+                out["total_indicadores"] = len(pool)
+                if query:
+                    hits = po.search_items(pool, query, ["titulo", "tema", "definicion"], limit_n)
+                    out["indicadores"] = [{"id": h["id"], "titulo": h["titulo"], "unidad": h["unidad"], "tema": h["tema"], "actualizado": h["actualizado"]} for h in hits]
+                else:
+                    out["temas"] = dict(Counter(p.split(" > ")[0] for p in paths.values() if p).most_common(40))
+                layers_step()
+
+            def got_ind(payload):
+                items = safe(lambda: po.parse_indicators(payload))
+                fetch_json(po.u_tree(), lambda tree: got_tree(tree, items), "tree")
+
+            def finish_search():
+                if not query:
+                    out["nota"] = "Sin 'query' solo se listan los temas y el total. Busca con palabras (ej. 'pobreza provincia', 'sismos', 'matrimonios')."
+                elif not out.get("indicadores") and not out.get("capas"):
+                    out["nota"] = "Sin coincidencias: prueba menos palabras o sinonimos (todas las palabras deben aparecer)."
+                else:
+                    out["siguiente_paso"] = "Para un indicador: action='info' con su id y luego action='indicator'. Para una capa: action='layer' con su nombre 'geonode:...'."
+                pending.complete(_dump(out, 14000), False)
+
+            if kind == "layers":
+                return layers_step()
+            fetch_json(po.u_indicators(), got_ind, "indicators", 20_000_000)
+
+        # ------------------------------------------------------------ info / indicator
+        def load_indicator(then):
+            """map -> dimensiones -> metadatos; llama a then(meta, dims, mapped)."""
+            box = {}
+
+            def got_map(payload):
+                box["mapped"] = safe(lambda: po.geo_dims(payload))
+                fetch_json(po.u_dimensions(ind_id), got_dims)
+
+            def got_dims(payload):
+                box["dims"] = safe(lambda: po.parse_dimensions(payload))
+                fetch_json(po.u_metadata(ind_id), got_meta)
+
+            def got_meta(payload):
+                meta = safe(lambda: po.parse_metadata(payload))
+                if not meta:
+                    raise ToolError(f"El indicador {ind_id} no existe o no tiene metadatos. Busca el id con action='search'.")
+                then(meta, box["dims"], box["mapped"])
+
+            fetch_json(po.u_map(), got_map, "map")
+
+        def do_info():
+            def then(meta, dims, mapped):
+                out["indicador"] = {"id": ind_id, "titulo": meta.get("indicator_name"), "unidad": meta.get("unit"), "definicion": meta.get("definition"),
+                                    "metodologia": meta.get("calculation_methodology"), "temas": meta.get("area"), "notas": meta.get("note"),
+                                    "decimales": meta.get("decimals"), "ultima_actualizacion": meta.get("last_update")}
+                out["dimensiones"] = po.describe_dims(dims, mapped)
+                geo = po.choose_geo_dim(dims, mapped)
+                out["se_puede_mapear"] = bool(geo)
+                out["siguiente_paso"] = ("action='indicator' con este indicator_id; acota con filters (dimension -> valores) o latest=true si hay muchos periodos."
+                                         + (f" Se unira a la capa {mapped[geo['id']]['capa']} por la dimension '{geo['nombre']}'." if geo else " No tiene dimension territorial con capa: se guardara como tabla."))
+                out["cita"] = CITA
+                pending.complete(_dump(out, 12000), False)
+
+            load_indicator(then)
+
+        def do_indicator():
+            def then(meta, dims, mapped):
+                chosen = safe(lambda: po.resolve_filters(dims, filters))
+                single = [next(iter(ids)) for ids in chosen.values() if len(ids) == 1]
+                member_param = single if single and len(single) == len(chosen) else None
+                geo = safe(lambda: po.choose_geo_dim(dims, mapped, args.get("geo_dimension")))
+                box = {"meta": meta, "dims": dims, "mapped": mapped, "chosen": chosen, "geo": geo}
+                fetch_json(po.u_records(ind_id, member_param), lambda payload: got_records(payload, box), None, po.RECORDS_MAX_BYTES)
+
+            def got_records(payload, box):
+                rows = safe(lambda: po.parse_records(payload))
+                rows = po.apply_filters(rows, box["chosen"])
+                if not rows:
+                    raise ToolError("El indicador no tiene registros con esos filtros. Revisa los valores con action='info'.")
+                dims, geo = box["dims"], box["geo"]
+                notes = []
+                if args.get("latest"):
+                    tdim = next((d["id"] for d in dims if d["tipo"] == po.DIM_TIME), None)
+                    if tdim is not None:
+                        rows, last = po.keep_latest(rows, tdim)
+                        if last:
+                            notes.append(f"Solo el ultimo periodo: {last}.")
+                title = (box["meta"].get("indicator_name") or f"Indicador {ind_id}").strip()
+                unit = box["meta"].get("unit") or ""
+                folder = geodata.data_dir("downloads")
+                csv_path = unique_path(folder, f"portal_indicador_{ind_id}.csv")
+                with open(csv_path, "w", newline="", encoding="utf-8") as fh:
+                    fh.write(po.long_csv(rows, dims, geo["id"] if geo else None))
+                out["indicador"] = {"id": ind_id, "titulo": title, "unidad": unit, "actualizado": box["meta"].get("last_update")}
+                out["registros"] = len(rows)
+                out["csv"] = csv_path
+                out["cita"] = CITA
+                if notes:
+                    out["avisos"] = notes
+                label = args.get("name") or title[:70]
+                if geo is None:
+                    uri = QUrl.fromLocalFile(csv_path).toString() + "?delimiter=,&detectTypes=yes&geomType=none"
+                    table = QgsVectorLayer(uri, label, "delimitedtext")
+                    if table.isValid():
+                        add_result_layer(table)
+                        out["capa"] = table.name()
+                    out["aviso"] = "El indicador no tiene dimension territorial con capa de limites: se cargo como tabla."
+                    return pending.complete(_dump(out, 8000), False)
+                cols, table_by_geo, info = safe(lambda: po.pivot(rows, geo["id"], dims))
+                cfg = box["mapped"][geo["id"]]
+                out["union"] = {"dimension_territorial": geo["nombre"], "capa_limites": cfg["capa"], **info}
+                fetch_wfs(cfg["capa"], lambda gj, trunc: got_geometry(gj, trunc, cols, table_by_geo, geo, label))
+
+            def got_geometry(gj, truncated, cols, table_by_geo, geo, label):
+                feats, stats = po.join_features(gj["features"], cols, table_by_geo)
+                if not stats["unidos"]:
+                    raise ToolError("Ningun territorio del indicador coincide con la capa de limites (ids distintos): se guardo el CSV, pero no se pudo mapear.")
+                gj["features"] = feats
+                path = write_geojson(gj, "portal_")
+                layer = QgsVectorLayer(path, label, "ogr")
+                out["union"].update(stats)
+                out["archivo"] = path
+                if layer.isValid():
+                    add_result_layer(layer)
+                    out["capa"] = layer.name()
+                    out["columnas"] = [{"campo": f, "periodo_o_categoria": lab} for f, lab in cols[:40]]
+                    numeric = [f for f, lab in cols if any(isinstance(ft["properties"].get(f), (int, float)) for ft in feats)]
+                    if numeric and args.get("style", True):
+                        if style_graduated(layer, numeric[-1]):
+                            out["simbologia"] = f"Cuantiles (5 clases) sobre {numeric[-1]}; cambia el campo en Simbologia si quieres otro periodo."
+                else:
+                    out["aviso"] = "No se pudo abrir la capa unida; el archivo esta en 'archivo'."
+                if truncated:
+                    out.setdefault("avisos", []).append(f"Se cargaron solo {max_feat} poligonos: sube max_features.")
+                pending.complete(_dump(out, 9000), False)
+
+            load_indicator(then)
+
+        # ------------------------------------------------------------ layer
+        def do_layer():
+            wanted = str(args["layer"]).strip()
+
+            def got_list(payload):
+                items = safe(lambda: po.parse_datasets(payload))
+                pick = next((i for i in items if wanted.lower() in (i["capa"].lower(), str(i["pk"]), i["capa"].lower().split(":")[-1])), None)
+                if pick is None:
+                    hits = po.search_items(items, wanted, ["titulo", "resumen", "capa"], 8)
+                    exact = [h for h in hits if po.norm(h["titulo"]) == po.norm(wanted)]
+                    if len(exact) == 1 or len(hits) == 1:
+                        pick = (exact or hits)[0]
+                    elif hits:
+                        out["coincidencias"] = [{"capa": h["capa"], "titulo": h["titulo"]} for h in hits]
+                        out["nota"] = "Varias capas coinciden: repite action='layer' con el nombre exacto 'geonode:...'."
+                        return pending.complete(_dump(out, 6000), False)
+                    elif re.fullmatch(r"[A-Za-z0-9_]+:[A-Za-z0-9_\-]+", wanted):
+                        pick = {"capa": wanted, "titulo": wanted.split(":")[-1], "resumen": "", "categoria": "", "fecha": ""}
+                    else:
+                        raise ToolError("No encuentro esa capa. Usa action='search' con kind='layers' para ver las disponibles.")
+                fetch_wfs(pick["capa"], lambda gj, trunc: got_layer(gj, trunc, pick))
+
+            def got_layer(gj, truncated, pick):
+                feats = gj.get("features") or []
+                if not feats:
+                    raise ToolError("La capa no devolvio entidades con ese bbox/filtro.")
+                path = write_geojson(gj, "portal_capa_")
+                layer = QgsVectorLayer(path, args.get("name") or pick["titulo"][:80], "ogr")
+                out["capa_origen"] = pick["capa"]
+                out["titulo"] = pick["titulo"]
+                out["entidades"] = len(feats)
+                out["campos"] = list((feats[0].get("properties") or {}).keys())[:40]
+                out["archivo"] = path
+                if pick.get("resumen"):
+                    out["resumen"] = pick["resumen"]
+                if layer.isValid():
+                    add_result_layer(layer)
+                    out["capa"] = layer.name()
+                else:
+                    out["aviso"] = "No se pudo abrir el archivo como capa; esta en 'archivo'."
+                if truncated:
+                    out["aviso_limite"] = f"Se cargaron solo {max_feat} entidades: sube max_features o acota con bbox/cql_filter."
+                out["cita"] = CITA
+                pending.complete(_dump(out, 8000), False)
+
+            fetch_json(po.u_datasets(), got_list, "datasets")
+
+        starters = {"search": do_search, "info": do_info, "indicator": do_indicator, "layer": do_layer}
+        self._guard(pending, starters[action])
+        return pending
+

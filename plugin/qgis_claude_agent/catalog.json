@@ -1,0 +1,1583 @@
+{
+  "version": "2026-11-25",
+  "nota": "verified=true: la URL o el hecho se comprobo en documentacion oficial durante la preparacion de la v0.4 (25-nov-2026). verified=false: URL conocida pero sin comprobar; confirmala con inspect_service o fetch_url.",
+  "sources": [
+    {
+      "id": "osm",
+      "name": "OpenStreetMap",
+      "category": "Populares",
+      "desc": "Carreteras, edificios y lugares de todo el mundo (editado por voluntarios).",
+      "access": [
+        "api",
+        "download",
+        "ogc"
+      ],
+      "verified": false,
+      "license": "ODbL (atribucion: OpenStreetMap contributors)",
+      "keywords": [
+        "osm",
+        "overpass",
+        "carreteras",
+        "edificios",
+        "poi",
+        "geocodificacion",
+        "nominatim"
+      ],
+      "urls": {
+        "overpass": "https://overpass-api.de/api/interpreter",
+        "nominatim": "https://nominatim.openstreetmap.org/search",
+        "tiles_xyz": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "extractos": "https://download.geofabrik.de/"
+      },
+      "how_to": "Para extraer entidades usa overpass_query (OverpassQL; areas grandes pueden ser rechazadas). Para paises o regiones completas descarga el extracto de Geofabrik con download_file. Nominatim (geocodificar) via fetch_url con format=json, maximo 1 peticion/s. Teselas XYZ solo como fondo ligero (politica de uso de OSM)."
+    },
+    {
+      "id": "maplark",
+      "name": "MapLark (OSM Features API)",
+      "category": "Populares",
+      "desc": "OpenStreetMap como API alojada: edificios, calles, parques y POI en GeoJSON, filtrando por etiquetas, bbox, radio o limite administrativo.",
+      "access": [
+        "api"
+      ],
+      "verified": false,
+      "status": "Documentada en el wiki de OSM; sin probar con clave real.",
+      "license": "ODbL (atribucion: OpenStreetMap contributors); servicio comercial con plan gratuito (creditos mensuales)",
+      "keywords": [
+        "maplark",
+        "osm",
+        "openstreetmap",
+        "edificios",
+        "calles",
+        "poi",
+        "geojson",
+        "etiquetas",
+        "tags"
+      ],
+      "urls": {
+        "api": "https://api.maplark.com/v3/osm_features",
+        "documentacion": "https://maplark.com/developer",
+        "portal": "https://maplark.com"
+      },
+      "auth": {
+        "type": "bearer",
+        "nota": "Crea una clave API en maplark.com y guardala en Ajustes > Adjuntos y datos > Claves de fuentes de datos (fuente MapLark)."
+      },
+      "how_to": "Usa maplark_query (necesita la clave): tags + un filtro espacial (bbox, location+radius o within='relation/<id OSM>'). Datos de OSM actualizados semanalmente. Cada peticion gasta creditos del plan; si el resultado se trunca, divide el area. Sin clave, usa overpass_query."
+    },
+    {
+      "id": "opentopography",
+      "name": "OpenTopography (modelos de elevacion)",
+      "category": "Terreno y clima",
+      "desc": "MDE globales (Copernicus 30/90 m, NASADEM, SRTM, ALOS), batimetria GEBCO y LiDAR, por bbox via API.",
+      "access": [
+        "api",
+        "download"
+      ],
+      "verified": false,
+      "status": "Documentada en el portal de OpenTopography; sin probar con clave real.",
+      "license": "Segun el dataset (Copernicus, NASA, JAXA...); cita a OpenTopography y al productor. Clave gratuita para uso personal; limites diarios (planes Plus/Enterprise para mas).",
+      "keywords": [
+        "opentopography",
+        "mde",
+        "dem",
+        "elevacion",
+        "topografia",
+        "srtm",
+        "nasadem",
+        "copernicus",
+        "cop30",
+        "alos",
+        "aw3d30",
+        "relieve",
+        "pendiente",
+        "batimetria",
+        "gebco",
+        "lidar"
+      ],
+      "urls": {
+        "api": "https://portal.opentopography.org/API/globaldem",
+        "elevacion_punto": "https://portal.opentopography.org/API/v1/elevation",
+        "portal": "https://portal.opentopography.org/",
+        "desarrolladores": "https://www.opentopography.org/node/3158"
+      },
+      "auth": {
+        "type": "query",
+        "nota": "Pide una clave gratuita en tu cuenta de OpenTopography (portal > MyOpenTopo > Request API key) y guardala en Ajustes > Adjuntos y datos > Claves de fuentes de datos (fuente OpenTopography)."
+      },
+      "how_to": "Usa opentopography_dem (necesita la clave): bbox [oeste, sur, este, norte] + demtype (COP30 por defecto). Descarga un GeoTIFF y lo carga como capa. Casi todos son DSM (incluyen vegetacion y edificios). Para consultar la elevacion de un punto: fetch_url con source='opentopography' a la URL elevacion_punto (parametros longitude, latitude, dataset y API_Key={token}; el dataset de ejemplo de la documentacion es USGS30m). Sin clave: busca un MDE con search_stac en Planetary Computer."
+    },
+    {
+      "id": "asf",
+      "name": "ASF DAAC (Alaska Satellite Facility, SAR)",
+      "category": "Satelite e imagenes",
+      "desc": "Archivo de radar SAR de NASA: Sentinel-1, ALOS PALSAR, UAVSAR, OPERA, NISAR y mas. Busqueda publica; descarga con cuenta Earthdata.",
+      "access": [
+        "api",
+        "download"
+      ],
+      "verified": false,
+      "status": "Documentada en docs.asf.alaska.edu y Earthdata; descarga sin probar con cuenta real.",
+      "license": "Datos abiertos de NASA; se necesita cuenta gratuita de Earthdata Login y aceptar el EULA de ASF (Vertex). Cita a ASF DAAC y a la mision.",
+      "keywords": [
+        "asf",
+        "alaska",
+        "sar",
+        "radar",
+        "sentinel-1",
+        "sentinel1",
+        "alos",
+        "palsar",
+        "uavsar",
+        "opera",
+        "nisar",
+        "insar",
+        "earthdata",
+        "urs",
+        "vertex"
+      ],
+      "urls": {
+        "search_api": "https://api.daac.asf.alaska.edu/services/search/param",
+        "vertex": "https://search.asf.alaska.edu/",
+        "docs": "https://docs.asf.alaska.edu/api/basics/",
+        "edl_token": "https://urs.earthdata.nasa.gov/api/users/find_or_create_token",
+        "datapool": "https://datapool.asf.alaska.edu/"
+      },
+      "auth": {
+        "type": "bearer",
+        "nota": "Inicia sesion con tu cuenta de Earthdata en Ajustes > Adjuntos y datos > Cuenta de Earthdata (el plugin guarda solo un token) o cuando asf_download te lo pida. Acepta el EULA de ASF entrando una vez en search.asf.alaska.edu."
+      },
+      "how_to": "1) asf_search (publico): area + dataset/platform (+ fechas, processingLevel, beamMode) -> huellas y URLs. 2) asf_download con la url y bytes de la escena: pide iniciar sesion en Earthdata la primera vez. Los productos Sentinel-1 pesan GBs: sube el limite de descarga en Ajustes. Para series InSAR/RTC considera ASF HyP3 (requiere la misma cuenta)."
+    },
+    {
+      "id": "ewds",
+      "name": "EWDS Copernicus (GloFAS / EFAS, inundaciones)",
+      "category": "Terreno y clima",
+      "desc": "Early Warning Data Store de CEMS: reanalisis hidrologico GloFAS (caudal, escorrentia, nieve, humedad del suelo, 0,05 grados, desde 1979, v5.0 desde 2026) y EFAS para Europa. Requiere cuenta y token gratuitos.",
+      "access": [
+        "api",
+        "download"
+      ],
+      "verified": false,
+      "status": "API de CDS documentada publicamente (cabecera PRIVATE-TOKEN, cola de trabajos); parametros de v5.0 y flujo sin probar con cuenta real.",
+      "license": "Licencia de productos Copernicus (aceptar una vez en la web del dataset). Cita: informacion de Copernicus Emergency Management Service (CEMS).",
+      "keywords": [
+        "glofas",
+        "efas",
+        "inundacion",
+        "inundaciones",
+        "caudal",
+        "rio",
+        "rios",
+        "discharge",
+        "flood",
+        "copernicus",
+        "ewds",
+        "cems",
+        "hidrologia",
+        "escorrentia",
+        "lisflood",
+        "cds"
+      ],
+      "urls": {
+        "api": "https://ewds.climate.copernicus.eu/api/retrieve/v1",
+        "dataset_glofas_historico": "https://ewds.climate.copernicus.eu/datasets/cems-glofas-historical",
+        "como_usar_api": "https://ewds.climate.copernicus.eu/how-to-api",
+        "visor_glofas": "https://global-flood.emergency.copernicus.eu/"
+      },
+      "auth": {
+        "type": "header",
+        "nota": "Crea una cuenta gratuita en ewds.climate.copernicus.eu, acepta la licencia del dataset (pestana Download > Terms of use) y copia tu token personal (perfil > API token) en Ajustes > Adjuntos y datos > Claves de fuentes de datos (fuente EWDS). Se envia solo a ewds.climate.copernicus.eu."
+      },
+      "how_to": "ewds_download con bbox + years (+ months/days, variable, product_type): confirma, envia la peticion a la cola del EWDS, espera y carga el raster (cada dia una banda). Si tarda mas de la espera, devuelve un job_id para recuperarlo despues. Sin recorte cada dia pesa ~90 MB: usa siempre un bbox. Pronosticos en tiempo real: requieren solicitud al soporte de ECMWF. Problema conocido: el recorte con longitudes negativas puede desplazarse; el plugin avisa si la extension no coincide."
+    },
+    {
+      "id": "overture",
+      "name": "Overture Maps",
+      "category": "Populares",
+      "desc": "Edificios, lugares, transporte, divisiones y direcciones; publicacion mensual en GeoParquet.",
+      "access": [
+        "stac",
+        "download"
+      ],
+      "verified": true,
+      "license": "ODbL/CDLA segun tema (ver STAC)",
+      "keywords": [
+        "edificios",
+        "lugares",
+        "direcciones",
+        "transporte",
+        "geoparquet",
+        "overture"
+      ],
+      "urls": {
+        "stac_catalogo": "https://stac.overturemaps.org/catalog.json",
+        "s3": "s3://overturemaps-us-west-2/release/<RELEASE>/theme=<tema>/type=<tipo>/",
+        "azure": "https://overturemapswestus2.blob.core.windows.net/release/<RELEASE>/",
+        "pmtiles": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/"
+      },
+      "how_to": "Lee el STAC (fetch_url o inspect_service) para saber la release vigente: los datos se organizan por theme=/type=. Son parquet particionados y enormes: abrelos solo con filtro espacial (GDAL con driver Parquet via vector_vsicurl o s3://, DuckDB o la CLI 'overturemaps' en run_pyqgis). Para un area pequena suele ser mas simple Overpass o la coleccion ms-buildings de Planetary Computer. Sin verificar en este plugin que tu GDAL traiga el driver Parquet."
+    },
+    {
+      "id": "planetary_computer",
+      "name": "Microsoft Planetary Computer",
+      "category": "Populares",
+      "desc": "Sentinel-2, Landsat, NAIP, DEM Copernicus, cobertura del suelo, edificios y mas de 100 colecciones.",
+      "access": [
+        "stac"
+      ],
+      "verified": true,
+      "license": "Segun coleccion",
+      "keywords": [
+        "sentinel",
+        "landsat",
+        "naip",
+        "stac",
+        "imagenes",
+        "microsoft",
+        "cop-dem",
+        "io-lulc",
+        "ms-buildings"
+      ],
+      "urls": {
+        "stac": "https://planetarycomputer.microsoft.com/api/stac/v1",
+        "token_sas": "https://planetarycomputer.microsoft.com/api/sas/v1/token/<coleccion>",
+        "firma_href": "https://planetarycomputer.microsoft.com/api/sas/v1/sign?href=<url>"
+      },
+      "how_to": "search_stac con catalog='planetary_computer' (firma automaticamente los assets con un token SAS temporal, caduca en ~1 h). Luego add_remote_layer kind='cog' con el href del asset. Colecciones utiles: sentinel-2-l2a, landsat-c2-l2, naip, cop-dem-glo-30, io-lulc-annual-v02, ms-buildings (GeoParquet)."
+    },
+    {
+      "id": "gebco",
+      "name": "Terreno global y batimetria (GEBCO)",
+      "category": "Populares",
+      "desc": "Elevacion y profundidad oceanica global.",
+      "access": [
+        "ogc",
+        "download"
+      ],
+      "verified": true,
+      "license": "Dominio publico con atribucion GEBCO",
+      "keywords": [
+        "batimetria",
+        "bathymetry",
+        "elevacion",
+        "oceano",
+        "dem",
+        "gebco"
+      ],
+      "urls": {
+        "wms": "https://wms.gebco.net/mapserv?",
+        "descargas": "https://download.gebco.net/"
+      },
+      "how_to": "Para visualizar: inspect_service type='wms' sobre la URL y add_remote_layer kind='wms'. Las capas 'GEBCO_Latest' pasaron a basarse en la malla GEBCO_2026 (semana del 17-ago-2026). Para analisis numerico descarga la malla desde el sitio de descargas (requiere formulario: usa open_in_browser)."
+    },
+    {
+      "id": "copernicus_cdse",
+      "name": "Copernicus (Data Space Ecosystem)",
+      "category": "Populares",
+      "desc": "Sentinel-1/2/3/5P, cobertura del suelo, riesgos.",
+      "access": [
+        "stac",
+        "api",
+        "download"
+      ],
+      "verified": true,
+      "license": "Libre (Copernicus), atribucion obligatoria",
+      "keywords": [
+        "sentinel",
+        "copernicus",
+        "cdse",
+        "riesgos",
+        "cobertura"
+      ],
+      "urls": {
+        "stac": "https://stac.dataspace.copernicus.eu/v1/",
+        "navegador": "https://browser.stac.dataspace.copernicus.eu",
+        "documentacion": "https://documentation.dataspace.copernicus.eu/",
+        "land_monitoring": "https://land.copernicus.eu/"
+      },
+      "auth": {
+        "type": "bearer",
+        "nota": "La busqueda STAC es publica; descargar productos requiere cuenta gratuita y token (identity.dataspace.copernicus.eu) o claves S3."
+      },
+      "how_to": "search_stac con catalog='copernicus_cdse' para encontrar escenas. Descargar los datos exige cuenta: guarda un token en Ajustes > Fuentes de datos o usa open_in_browser. El endpoint antiguo catalogue.dataspace.copernicus.eu/stac esta en desuso (desde nov-2025 sirven el mismo catalogo)."
+    },
+    {
+      "id": "population_boundaries",
+      "name": "Poblacion y limites",
+      "category": "Populares",
+      "desc": "Mallas de poblacion y asentamientos; limites administrativos.",
+      "access": [
+        "download",
+        "api"
+      ],
+      "verified": false,
+      "license": "Segun producto (WorldPop CC BY 4.0; geoBoundaries CC BY 4.0)",
+      "keywords": [
+        "poblacion",
+        "worldpop",
+        "geoboundaries",
+        "limites",
+        "asentamientos",
+        "ghsl"
+      ],
+      "urls": {
+        "worldpop": "https://hub.worldpop.org/",
+        "geoboundaries_api": "https://www.geoboundaries.org/api/current/gbOpen/<ISO3>/ADM1/",
+        "ghsl": "https://human-settlement.emergency.copernicus.eu/",
+        "ocha_cod": "https://data.humdata.org/"
+      },
+      "how_to": "La tarjeta del listado no nombra la fuente exacta; las candidatas son WorldPop (rasters de poblacion), geoBoundaries (limites ADM0-ADM5 por pais; la API devuelve un JSON con la URL de descarga GeoJSON) y GHSL. Consulta con fetch_url y descarga con download_file."
+    },
+    {
+      "id": "global_open_data",
+      "name": "Datos abiertos globales",
+      "category": "Mapas mundiales",
+      "desc": "Tarjeta generica del listado (mundial).",
+      "access": [
+        "api",
+        "portal"
+      ],
+      "verified": false,
+      "license": "Segun fuente",
+      "keywords": [
+        "mundial",
+        "banco mundial",
+        "indicadores",
+        "worldbank"
+      ],
+      "urls": {
+        "world_bank_api": "https://api.worldbank.org/v2/",
+        "stac_index": "https://stacindex.org/",
+        "source_cooperative": "https://source.coop/"
+      },
+      "how_to": "El listado no precisa la fuente. Como puntos de partida: API del Banco Mundial (indicadores por pais, JSON con format=json), el STAC Index y Source Cooperative. Pregunta al usuario cual tenia en mente si hace falta."
+    },
+    {
+      "id": "natural_earth",
+      "name": "Natural Earth",
+      "category": "Mapas mundiales",
+      "desc": "Paises, costas, ciudades y fisico a escalas 1:10m, 1:50m y 1:110m.",
+      "access": [
+        "download"
+      ],
+      "verified": false,
+      "license": "Dominio publico",
+      "keywords": [
+        "paises",
+        "costas",
+        "ciudades",
+        "limites",
+        "cartografia"
+      ],
+      "urls": {
+        "descargas": "https://www.naturalearthdata.com/downloads/",
+        "cdn": "https://naciscdn.org/naturalearth/110m/cultural/ne_110m_admin_0_countries.zip",
+        "github_geojson": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson"
+      },
+      "how_to": "download_file con la URL del CDN o del repositorio GitHub (el patron cambia 110m/50m/10m y cultural/physical); los .zip se descomprimen solos. Comprueba que el nombre exista antes de descargar."
+    },
+    {
+      "id": "infra_research",
+      "name": "Capas de investigacion de infraestructura",
+      "category": "Mapas mundiales",
+      "desc": "Carreteras, minas y energia.",
+      "access": [
+        "portal",
+        "download"
+      ],
+      "verified": false,
+      "license": "Segun capa",
+      "keywords": [
+        "carreteras",
+        "minas",
+        "energia",
+        "centrales",
+        "infraestructura",
+        "openinframap"
+      ],
+      "urls": {
+        "openinframap": "https://openinframap.org/",
+        "global_energy_monitor": "https://globalenergymonitor.org/",
+        "source_cooperative": "https://source.coop/"
+      },
+      "how_to": "La tarjeta es generica. Para energia/lineas electricas usa Overpass (power=*) o los datos de Global Energy Monitor; para carreteras Overpass/GRIP; para minas busca en Source Cooperative."
+    },
+    {
+      "id": "wikidata",
+      "name": "Wikidata",
+      "category": "Mapas mundiales",
+      "desc": "Monumentos y entidades con coordenadas, fechas y fotos (consultas SPARQL).",
+      "access": [
+        "api"
+      ],
+      "verified": false,
+      "license": "CC0",
+      "keywords": [
+        "sparql",
+        "monumentos",
+        "wikidata",
+        "fotos",
+        "entidades"
+      ],
+      "urls": {
+        "sparql": "https://query.wikidata.org/sparql"
+      },
+      "how_to": "fetch_url a https://query.wikidata.org/sparql con params {format:'json', query:'SELECT ... WHERE {... wdt:P625 ?coord ...} LIMIT 500'}. Las coordenadas llegan como 'Point(lon lat)'; conviertelas en un CSV y cargalo como puntos (add_layer delimitedtext)."
+    },
+    {
+      "id": "openfreemap",
+      "name": "OpenFreeMap",
+      "category": "Mapas mundiales",
+      "desc": "Teselas vectoriales del mapa base (OpenStreetMap) sin clave.",
+      "access": [
+        "ogc"
+      ],
+      "verified": true,
+      "license": "Datos OSM (ODbL); atribucion OpenFreeMap y OpenMapTiles",
+      "keywords": [
+        "teselas",
+        "vector tiles",
+        "mapa base",
+        "mvt"
+      ],
+      "urls": {
+        "style_liberty": "https://tiles.openfreemap.org/styles/liberty",
+        "tilejson": "https://tiles.openfreemap.org/planet"
+      },
+      "how_to": "fetch_url al TileJSON para obtener la URL vigente de teselas (lleva una fecha) y add_remote_layer kind='vectortile' con esa URL .pbf (zmax 14). El estilo MapLibre se aplica a mano desde el panel de estilos de QGIS."
+    },
+    {
+      "id": "hazard_events",
+      "name": "Eventos de inundacion y peligros",
+      "category": "Mapas mundiales",
+      "desc": "Contornos de inundaciones con fecha y otros eventos.",
+      "access": [
+        "api",
+        "portal"
+      ],
+      "verified": false,
+      "license": "Segun fuente",
+      "keywords": [
+        "inundaciones",
+        "flood",
+        "desastres",
+        "gdacs",
+        "terremotos",
+        "peligros"
+      ],
+      "urls": {
+        "gdacs": "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH",
+        "dartmouth_flood_observatory": "https://floodobservatory.colorado.edu/",
+        "usgs_sismos": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson",
+        "reliefweb": "https://api.reliefweb.int/v1/disasters"
+      },
+      "how_to": "Sismos: fetch_url al servicio FDSN de USGS con starttime/endtime/minmagnitude/bbox y format=geojson (descargalo con download_file para cargarlo). Inundaciones: Dartmouth Flood Observatory publica archivos descargables; GDACS tiene API de eventos. Confirma endpoints con fetch_url."
+    },
+    {
+      "id": "open_meteo",
+      "name": "Previsiones y meteorologia (Open-Meteo)",
+      "category": "Terreno y clima",
+      "desc": "Previsiones y meteorologia pasada desde 1940, sin clave.",
+      "access": [
+        "api"
+      ],
+      "verified": true,
+      "license": "CC BY 4.0, uso no comercial gratuito (hasta 10 000 llamadas/dia)",
+      "keywords": [
+        "clima",
+        "tiempo",
+        "precipitacion",
+        "temperatura",
+        "viento",
+        "historico",
+        "era5"
+      ],
+      "urls": {
+        "prevision": "https://api.open-meteo.com/v1/forecast",
+        "historico": "https://archive-api.open-meteo.com/v1/archive",
+        "calidad_aire": "https://air-quality-api.open-meteo.com/v1/air-quality",
+        "marino": "https://marine-api.open-meteo.com/v1/marine",
+        "geocodificacion": "https://geocoding-api.open-meteo.com/v1/search",
+        "previsiones_archivadas": "https://historical-forecast-api.open-meteo.com/v1/forecast"
+      },
+      "how_to": "Con la herramienta weather_data: puntos (locations) o bbox+grid, variables diarias/horarias, prevision (forecast_days/past_days) o historico (start_date/end_date); crea capa de resumen y CSV. Para comparar modelos (ECMWF, GFS, ICON, GEM, Meteo-France...) sobre un area y ver cual se acerca mas al dato real usa weather_models (forecast / verify / hindcast). Para otras variables o APIs (calidad del aire, marino) usa fetch_url con las urls de esta ficha. Un punto = una localizacion de la cuota (10 000 llamadas/dia, uso no comercial). El historico es reanalisis en malla, no estaciones."
+    },
+    {
+      "id": "gem15",
+      "name": "GEM-15 (Google Elevation Models, 15 m)",
+      "category": "Terreno y clima",
+      "desc": "Modelo de terreno (DTM) y de superficie (DSM) de 15 m, de 61S a 84N, derivado de imagenes opticas estereo submetricas de Google. COG por celdas de 1x1 grado en UTM local con catalogo STAC estatico publico, sin clave.",
+      "access": [
+        "stac",
+        "download"
+      ],
+      "verified": true,
+      "license": "CC BY 4.0 (c) Google: cita 'Google, GEM-15 (Google Elevation Models, 15 m)'; atribucion 'Este dataset fue producido por Google'. Alturas ortometricas EGM96.",
+      "keywords": [
+        "gem15",
+        "gem-15",
+        "google",
+        "dem",
+        "dsm",
+        "dtm",
+        "elevacion",
+        "terreno",
+        "relieve",
+        "15 m",
+        "alta resolucion",
+        "pendiente",
+        "topografia",
+        "cog",
+        "stac"
+      ],
+      "urls": {
+        "stac": "https://storage.googleapis.com/climate-and-sustainability/gem-15_v1.1.0/stac/catalog.json",
+        "datos": "https://storage.googleapis.com/climate-and-sustainability/gem-15_v1.1.0/",
+        "earth_engine_catalogo": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1"
+      },
+      "how_to": "Usa la herramienta gem15: action='load' con bbox [oeste, sur, este, norte] recorta el DTM/DSM leyendo solo las ventanas necesarias (las celdas enteras pesan 50 MB-1.3 GB). action='cells' lista las celdas con su url para add_remote_layer kind='cog'. Hay huecos (NaN) en mar y relieve abrupto; el DSM incluye arboles y edificios. Tambien se publica como coleccion de Earth Engine (requiere cuenta), pero no hace falta."
+    },
+    {
+      "id": "fao",
+      "name": "Suelo y agua de la FAO",
+      "category": "Terreno y clima",
+      "desc": "Carbono del suelo y agua para cultivos.",
+      "access": [
+        "portal",
+        "download"
+      ],
+      "verified": false,
+      "license": "Segun producto (normalmente CC BY)",
+      "keywords": [
+        "suelo",
+        "carbono",
+        "wapor",
+        "agua",
+        "cultivos",
+        "fao",
+        "gsoc"
+      ],
+      "urls": {
+        "catalogo_mapas": "https://data.apps.fao.org/map/catalog/",
+        "wapor": "https://wapor.apps.fao.org/",
+        "gaez": "https://gaez.fao.org/"
+      },
+      "how_to": "Catalogo web con descargas y servicios OGC: busca la capa en el portal (open_in_browser) y, si ofrece WMS/WCS, usa inspect_service. Para suelos globales a 250 m tambien existe SoilGrids (ISRIC) y OpenLandMap."
+    },
+    {
+      "id": "climate_grids",
+      "name": "Mallas climaticas (CHELSA, CRU)",
+      "category": "Terreno y clima",
+      "desc": "Normales climaticas y sequia.",
+      "access": [
+        "download",
+        "portal"
+      ],
+      "verified": false,
+      "license": "CHELSA CC BY 4.0; CRU segun producto",
+      "keywords": [
+        "clima",
+        "chelsa",
+        "cru",
+        "worldclim",
+        "bioclim",
+        "normales",
+        "sequia"
+      ],
+      "urls": {
+        "chelsa": "https://chelsa-climate.org/downloads/",
+        "cru": "https://crudata.uea.ac.uk/cru/data/hrg/",
+        "worldclim": "https://www.worldclim.org/data/index.html"
+      },
+      "how_to": "Son rasters grandes en descarga directa (CHELSA ofrece GeoTIFF/COG por variable). Localiza el enlace exacto en la pagina (open_in_browser o fetch_url) y baja solo lo necesario; recorta con Processing."
+    },
+    {
+      "id": "geological_surveys",
+      "name": "Servicios geologicos",
+      "category": "Terreno y clima",
+      "desc": "Unidades rocosas, placas y tension.",
+      "access": [
+        "ogc",
+        "portal"
+      ],
+      "verified": false,
+      "license": "Segun servicio geologico",
+      "keywords": [
+        "geologia",
+        "litologia",
+        "onegeology",
+        "bgs",
+        "usgs",
+        "fallas",
+        "placas"
+      ],
+      "urls": {
+        "onegeology": "https://portal.onegeology.org/",
+        "usgs_geology": "https://mrdata.usgs.gov/",
+        "bgs": "https://www.bgs.ac.uk/geological-data/"
+      },
+      "how_to": "OneGeology agrega WMS de servicios nacionales; cada pais tiene su servicio geologico (anade el tuyo al catalogo propio). Con la URL del WMS usa inspect_service y add_remote_layer."
+    },
+    {
+      "id": "openlandmap",
+      "name": "OpenLandMap",
+      "category": "Terreno y clima",
+      "desc": "Textura del suelo, carbono organico y pH (rasters globales).",
+      "access": [
+        "stac",
+        "download"
+      ],
+      "verified": false,
+      "license": "CC BY-SA 4.0 (segun capa)",
+      "keywords": [
+        "suelo",
+        "ph",
+        "textura",
+        "carbono",
+        "openlandmap",
+        "rasters"
+      ],
+      "urls": {
+        "portal": "https://openlandmap.org/",
+        "stac": "https://stac.openlandmap.org/"
+      },
+      "how_to": "Prueba inspect_service type='stac' sobre la URL STAC; los assets suelen ser COG que se abren con add_remote_layer kind='cog'. Confirma la URL: no se verifico."
+    },
+    {
+      "id": "forests_mangroves",
+      "name": "Bosques y manglares",
+      "category": "Naturaleza y medio ambiente",
+      "desc": "Perdida forestal (Hansen/GLAD), altura del dosel y manglares.",
+      "access": [
+        "download",
+        "api",
+        "restricted"
+      ],
+      "verified": true,
+      "license": "CC BY 4.0",
+      "keywords": [
+        "bosque",
+        "deforestacion",
+        "hansen",
+        "glad",
+        "manglar",
+        "dosel",
+        "gfw",
+        "perdida forestal"
+      ],
+      "urls": {
+        "hansen_tiles": "https://storage.googleapis.com/earthenginepartners-hansen/",
+        "gfw_api": "https://data-api.globalforestwatch.org/",
+        "visor": "https://glad.earthengine.app/view/global-forest-change",
+        "global_mangrove_watch": "https://www.globalmangrovewatch.org/"
+      },
+      "how_to": "Hansen: la version mas reciente indicada en Earth Engine es la v1.13 (2025). Los teselas de 10x10 grados se descargan desde el bucket de earthenginepartners-hansen dentro de la carpeta de la version (cada carpeta publica listados treecover2000.txt, lossyear.txt, gain.txt con las URL). Lee el listado con fetch_url y descarga solo las celdas de tu zona con download_file. Manglares: Global Mangrove Watch (descarga desde su portal)."
+    },
+    {
+      "id": "ramsar",
+      "name": "Humedales Ramsar",
+      "category": "Naturaleza y medio ambiente",
+      "desc": "Contornos de humedales protegidos.",
+      "access": [
+        "portal",
+        "download"
+      ],
+      "verified": false,
+      "license": "Segun Ramsar/Protected Planet",
+      "keywords": [
+        "humedales",
+        "ramsar",
+        "wetlands",
+        "protegidas",
+        "wdpa"
+      ],
+      "urls": {
+        "rsis": "https://rsis.ramsar.org/",
+        "protected_planet": "https://www.protectedplanet.net/"
+      },
+      "auth": {
+        "type": "token",
+        "nota": "La API de Protected Planet requiere un token gratuito."
+      },
+      "how_to": "El Sistema de Informacion de Sitios Ramsar ofrece fichas y mapas; los poligonos descargables suelen distribuirse via Protected Planet (WDPA). Descargalos desde el portal (open_in_browser) y adjunta el archivo."
+    },
+    {
+      "id": "gbif",
+      "name": "Registros de especies GBIF",
+      "category": "Naturaleza y medio ambiente",
+      "desc": "Avistamientos y especimenes de especies de todo el mundo.",
+      "access": [
+        "api"
+      ],
+      "verified": true,
+      "license": "CC0 / CC BY / CC BY-NC segun conjunto de datos: cita siempre GBIF",
+      "keywords": [
+        "especies",
+        "biodiversidad",
+        "ocurrencias",
+        "avistamientos",
+        "gbif",
+        "taxon"
+      ],
+      "urls": {
+        "api": "https://api.gbif.org/v1/",
+        "ocurrencias": "https://api.gbif.org/v1/occurrence/search",
+        "especies": "https://api.gbif.org/v1/species/match"
+      },
+      "how_to": "Usa gbif_occurrences (pagina de 300 en 300 y crea la capa de puntos). Para obtener el taxon_key de un nombre: fetch_url a /v1/species/match?name=<nombre>. La busqueda tiene un limite de profundidad (~100 000 registros); para descargas masivas GBIF exige una descarga con cuenta."
+    },
+    {
+      "id": "esri_landcover",
+      "name": "Cobertura del suelo Esri / Impact Observatory (10 m)",
+      "category": "Naturaleza y medio ambiente",
+      "desc": "Cobertura del suelo anual a 10 m (9 clases).",
+      "access": [
+        "stac",
+        "download"
+      ],
+      "verified": true,
+      "license": "CC BY 4.0",
+      "keywords": [
+        "cobertura",
+        "uso del suelo",
+        "lulc",
+        "10 m",
+        "esri",
+        "impact observatory"
+      ],
+      "urls": {
+        "stac_collection": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/io-lulc-annual-v02",
+        "aws": "s3://io-10m-annual-lulc/"
+      },
+      "how_to": "search_stac catalog='planetary_computer' collections=['io-lulc-annual-v02'] con bbox y datetime del ano; el asset 'data' es un COG: add_remote_layer kind='cog'. El v02 incluye 2023 (la coleccion antigua io-lulc-9-class llega a 2022)."
+    },
+    {
+      "id": "ecoregions",
+      "name": "Ecorregiones y habitats",
+      "category": "Naturaleza y medio ambiente",
+      "desc": "Habitats y huella humana.",
+      "access": [
+        "download",
+        "portal"
+      ],
+      "verified": false,
+      "license": "Segun producto",
+      "keywords": [
+        "ecorregiones",
+        "habitats",
+        "huella humana",
+        "resolve",
+        "wwf",
+        "biomas"
+      ],
+      "urls": {
+        "resolve_ecoregions": "https://ecoregions.appspot.com/",
+        "wwf_ecoregions": "https://www.worldwildlife.org/publications/terrestrial-ecoregions-of-the-world",
+        "human_footprint_sedac": "https://sedac.ciesin.columbia.edu/data/collection/wildareas-v2"
+      },
+      "how_to": "RESOLVE Ecoregions 2017 (poligonos de ecorregiones) y WWF Terrestrial Ecoregions se descargan como shapefile/GeoJSON; la huella humana esta en SEDAC (requiere cuenta Earthdata). Confirma el enlace en el portal."
+    },
+    {
+      "id": "pacific_habitats",
+      "name": "Habitats costeros del Pacifico (Digital Earth Pacific)",
+      "category": "Naturaleza y medio ambiente",
+      "desc": "Manglares, praderas marinas y zonas intermareales del Pacifico.",
+      "access": [
+        "stac"
+      ],
+      "verified": true,
+      "license": "Segun coleccion (ver STAC)",
+      "keywords": [
+        "manglares",
+        "intermareal",
+        "pacifico",
+        "costero",
+        "geomad"
+      ],
+      "urls": {
+        "stac": "https://stac.digitalearthpacific.org",
+        "documentacion": "https://digitalearthpacific.github.io/data-access"
+      },
+      "how_to": "search_stac catalog='pacific_habitats'. Colecciones indicadas en su documentacion: dep_s2_mangroves, dep_s2_geomad, dep_s1_geomad, dep_s2ls_intertidal."
+    },
+    {
+      "id": "nasa",
+      "name": "NASA",
+      "category": "Satelite e imagenes",
+      "desc": "Imagen diaria, incendios, inundaciones y datos Earthdata.",
+      "access": [
+        "stac",
+        "ogc",
+        "api"
+      ],
+      "verified": true,
+      "license": "Datos abiertos NASA (cita GIBS/EOSDIS)",
+      "keywords": [
+        "modis",
+        "viirs",
+        "incendios",
+        "firms",
+        "gibs",
+        "earthdata",
+        "imagen diaria",
+        "worldview"
+      ],
+      "urls": {
+        "cmr_stac": "https://cmr.earthdata.nasa.gov/stac",
+        "gibs_wmts_4326": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/wmts.cgi",
+        "gibs_wms_3857": "https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi",
+        "gibs_xyz": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/<capa>/default/<AAAA-MM-DD>/GoogleMapsCompatible_Level<N>/{z}/{y}/{x}.<jpg|png>",
+        "firms": "https://firms.modaps.eosdis.nasa.gov/api/"
+      },
+      "auth": {
+        "type": "bearer",
+        "nota": "La busqueda en CMR-STAC es publica; descargar assets requiere Earthdata Login. FIRMS pide una MAP_KEY gratuita (se inserta donde pongas {token} en la URL)."
+      },
+      "how_to": "Imagen diaria: GIBS. Sirve un XYZ con la capa y fecha (ej. MODIS_Terra_CorrectedReflectance_TrueColor, Level9) via add_remote_layer kind='xyz' (nota: el orden es {z}/{y}/{x}); o WMS con inspect_service para listar las >1000 capas y usar el control temporal de QGIS. Incendios activos: FIRMS (CSV por area, requiere MAP_KEY). Busquedas de productos: search_stac con catalog='nasa_cmr' (suma el proveedor en la URL, p. ej. .../stac/LPCLOUD)."
+    },
+    {
+      "id": "openaerialmap",
+      "name": "OpenAerialMap",
+      "category": "Satelite e imagenes",
+      "desc": "Fotos aereas y de dron con licencia abierta, orientadas a respuesta humanitaria.",
+      "access": [
+        "api",
+        "download"
+      ],
+      "verified": true,
+      "license": "Segun imagen (mayoria CC BY 4.0)",
+      "keywords": [
+        "drones",
+        "aerea",
+        "ortofoto",
+        "humanitario",
+        "oam",
+        "hot"
+      ],
+      "urls": {
+        "api_meta": "https://api.openaerialmap.org/meta",
+        "api_tms": "https://api.openaerialmap.org/tms",
+        "documentacion": "https://docs.openaerialmap.org/api/api/",
+        "navegador": "https://map.openaerialmap.org/"
+      },
+      "how_to": "fetch_url a /meta con params {bbox:'w,s,e,n', limit:10, order_by:'acquisition_end', sort:'desc'}. Cada resultado trae URL de descarga del GeoTIFF y, normalmente, una URL TMS; usa add_remote_layer kind='xyz' con la TMS o kind='cog' con el GeoTIFF. Respeta la licencia de cada imagen."
+    },
+    {
+      "id": "alphaearth",
+      "name": "Embeddings Google AlphaEarth",
+      "category": "Satelite e imagenes",
+      "desc": "Vectores de 64 dimensiones por pixel de 10 m y ano (2017 en adelante).",
+      "access": [
+        "restricted"
+      ],
+      "verified": true,
+      "license": "CC BY 4.0 (atribucion: 'Producido por Google y Google DeepMind')",
+      "keywords": [
+        "embeddings",
+        "alphaearth",
+        "alphaearth foundations",
+        "satellite embedding",
+        "google deepmind",
+        "10 m"
+      ],
+      "urls": {
+        "earth_engine": "GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL",
+        "gcs_cog": "gs://alphaearth_foundations/satellite_embedding/v1/annual/<AAAA>/<zona-UTM>/",
+        "readme_gcs": "https://developers.google.com/earth-engine/guides/aef_on_gcs_readme"
+      },
+      "note": "Los COG estan en un bucket de Google Cloud con 'requester pays': hace falta un proyecto de facturacion de Google Cloud y se paga la transferencia. Tambien se accede desde Earth Engine.",
+      "how_to": "No es accesible sin cuenta de Google Cloud o de Earth Engine, y los datos son pesados (64 bandas). Flujo realista: exportar desde Earth Engine el recorte de tu zona y ano, adjuntar o cargar el GeoTIFF, y aplicar clasificacion/similitud (Processing o scikit-learn). Puede existir un espejo en Source Cooperative: buscalo en source.coop antes de usar GCS."
+    },
+    {
+      "id": "iceye",
+      "name": "ICEYE datos SAR abiertos",
+      "category": "Satelite e imagenes",
+      "desc": "Escenas de radar (SAR) que atraviesan nubes; muestras abiertas.",
+      "access": [
+        "stac",
+        "download"
+      ],
+      "verified": true,
+      "license": "Ver terminos de ICEYE (open data)",
+      "keywords": [
+        "sar",
+        "radar",
+        "iceye",
+        "inundaciones",
+        "slc",
+        "grd"
+      ],
+      "urls": {
+        "stac_estatico": "https://iceye-open-data-catalog.s3.us-west-2.amazonaws.com/catalog.json",
+        "s3": "s3://iceye-open-data-catalog/data/",
+        "info": "https://www.iceye.com/open-data-initiative"
+      },
+      "note": "El catalogo es un STAC estatico en un bucket publico de S3 (sin cuenta). La URL exacta del catalog.json no se comprobo.",
+      "how_to": "inspect_service type='stac' sobre el catalog.json para navegar (no hay /search en catalogos estaticos); los assets (GRD/COG) se abren con add_remote_layer kind='cog'. Los SLC son para procesado SAR especializado."
+    },
+    {
+      "id": "commercial_samples",
+      "name": "Muestras de satelites comerciales",
+      "category": "Satelite e imagenes",
+      "desc": "Muestras de muy alta resolucion (Maxar, Capella, Umbra...).",
+      "access": [
+        "stac",
+        "download"
+      ],
+      "verified": true,
+      "license": "Maxar: CC BY-NC 4.0 (no comercial); Capella/Umbra: ver terminos de cada catalogo",
+      "keywords": [
+        "maxar",
+        "capella",
+        "umbra",
+        "muy alta resolucion",
+        "worldview",
+        "sar",
+        "desastres"
+      ],
+      "urls": {
+        "maxar_events": "https://maxar-opendata.s3.amazonaws.com/events/catalog.json",
+        "capella": "https://capella-open-data.s3.us-west-2.amazonaws.com/stac/catalog.json",
+        "umbra": "https://s3.us-west-2.amazonaws.com/umbra-open-data-catalog/stac/catalog.json"
+      },
+      "how_to": "Son catalogos STAC estaticos: inspect_service type='stac' para navegar eventos/escenas y add_remote_layer kind='cog' con el asset visual. La licencia no comercial de Maxar limita usos de empresa."
+    },
+    {
+      "id": "digital_earth_africa",
+      "name": "Digital Earth Africa",
+      "category": "Satelite e imagenes",
+      "desc": "Agua, cultivos y mosaicos de Africa.",
+      "access": [
+        "stac",
+        "ogc"
+      ],
+      "verified": true,
+      "license": "CC BY 4.0 (segun producto)",
+      "keywords": [
+        "africa",
+        "agua",
+        "cultivos",
+        "mosaicos",
+        "geomad",
+        "wofs"
+      ],
+      "urls": {
+        "stac": "https://explorer.digitalearth.africa/stac/",
+        "ows": "https://ows.digitalearth.africa/",
+        "documentacion": "https://docs.digitalearthafrica.org/"
+      },
+      "how_to": "search_stac catalog='digital_earth_africa' (los assets estan en S3 af-south-1, publicos sin firma). add_remote_layer kind='cog' con s3://... o su URL https."
+    },
+    {
+      "id": "building_footprints",
+      "name": "Huellas de edificios",
+      "category": "Datos globales de referencia",
+      "desc": "Contornos de edificios del mundo.",
+      "access": [
+        "stac",
+        "download"
+      ],
+      "verified": true,
+      "license": "Microsoft ODbL; Overture segun fuente",
+      "keywords": [
+        "edificios",
+        "huellas",
+        "buildings",
+        "microsoft",
+        "footprints",
+        "google open buildings"
+      ],
+      "urls": {
+        "ms_buildings_stac": "https://planetarycomputer.microsoft.com/api/stac/v1/collections/ms-buildings",
+        "ms_github": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+        "overture_buildings": "https://docs.overturemaps.org/guides/buildings",
+        "open_buildings_google": "https://sites.research.google/gr/open-buildings/"
+      },
+      "how_to": "Tres opciones: Microsoft (coleccion ms-buildings en Planetary Computer, GeoParquet), Overture 'buildings' (fusiona OSM, Microsoft, Esri y Google) y Google Open Buildings. Para una zona pequena: overpass_query con building=* suele bastar. Valida cobertura y calidad: varian segun pais."
+    },
+    {
+      "id": "hdx",
+      "name": "Datos humanitarios (OCHA HDX)",
+      "category": "Datos globales de referencia",
+      "desc": "Limites administrativos, refugiados, conflictos y mas.",
+      "access": [
+        "api",
+        "download"
+      ],
+      "verified": false,
+      "license": "Segun conjunto de datos",
+      "keywords": [
+        "humanitario",
+        "ocha",
+        "hdx",
+        "refugiados",
+        "conflictos",
+        "cod",
+        "limites administrativos"
+      ],
+      "urls": {
+        "ckan_busqueda": "https://data.humdata.org/api/3/action/package_search",
+        "ckan_paquete": "https://data.humdata.org/api/3/action/package_show",
+        "portal": "https://data.humdata.org/"
+      },
+      "how_to": "HDX es un CKAN: fetch_url a package_search con params {q:'admin boundaries Haiti', rows:10}; cada recurso trae 'url' de descarga: usa download_file. Los 'COD' (Common Operational Datasets) son los limites oficiales."
+    },
+    {
+      "id": "jrc",
+      "name": "Comision Europea JRC",
+      "category": "Datos globales de referencia",
+      "desc": "Mallas de poblacion y suelo urbano (GHSL), agua superficial y mas.",
+      "access": [
+        "download",
+        "portal"
+      ],
+      "verified": false,
+      "license": "CC BY 4.0",
+      "keywords": [
+        "ghsl",
+        "jrc",
+        "poblacion",
+        "urbano",
+        "huella construida",
+        "agua superficial"
+      ],
+      "urls": {
+        "ghsl": "https://human-settlement.emergency.copernicus.eu/",
+        "ghsl_ftp": "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/",
+        "global_surface_water": "https://global-surface-water.appspot.com/"
+      },
+      "how_to": "GHSL distribuye mosaicos por epoca y resolucion; navega el listado con fetch_url y descarga los teselas de tu zona con download_file. Revisa el sistema de coordenadas (Mollweide o 4326 segun producto)."
+    },
+    {
+      "id": "ourairports",
+      "name": "OurAirports",
+      "category": "Datos globales de referencia",
+      "desc": "Aeropuertos, pistas y frecuencias (CSV).",
+      "access": [
+        "download"
+      ],
+      "verified": false,
+      "license": "Dominio publico",
+      "keywords": [
+        "aeropuertos",
+        "pistas",
+        "frecuencias",
+        "aviacion"
+      ],
+      "urls": {
+        "airports": "https://davidmegginson.github.io/ourairports-data/airports.csv",
+        "runways": "https://davidmegginson.github.io/ourairports-data/runways.csv",
+        "frequencies": "https://davidmegginson.github.io/ourairports-data/airport-frequencies.csv",
+        "pagina": "https://ourairports.com/data/"
+      },
+      "how_to": "download_file de airports.csv y luego add_layer con provider 'delimitedtext' y source 'file:///RUTA?type=csv&xField=longitude_deg&yField=latitude_deg&crs=EPSG:4326'. Comprueba los nombres de columna en la cabecera."
+    },
+    {
+      "id": "owid",
+      "name": "Our World in Data",
+      "category": "Datos globales de referencia",
+      "desc": "Datos por pais de casi cualquier indicador (para mapas tematicos).",
+      "access": [
+        "download"
+      ],
+      "verified": false,
+      "license": "CC BY 4.0 (cita Our World in Data y la fuente original)",
+      "keywords": [
+        "indicadores",
+        "paises",
+        "estadisticas",
+        "owid",
+        "cloropletas"
+      ],
+      "urls": {
+        "grapher_csv": "https://ourworldindata.org/grapher/<slug>.csv",
+        "portal": "https://ourworldindata.org/"
+      },
+      "how_to": "download_file de https://ourworldindata.org/grapher/<slug>.csv (el slug esta en la URL del grafico). Une la tabla a una capa de paises (Natural Earth, campo ISO_A3/ADM0_A3) por el codigo 'Code' con native:joinattributestable."
+    },
+    {
+      "id": "alltheplaces",
+      "name": "All The Places",
+      "category": "Datos globales de referencia",
+      "desc": "Ubicacion de tiendas y sucursales de miles de marcas.",
+      "access": [
+        "download",
+        "portal"
+      ],
+      "verified": false,
+      "license": "Datos de sitios web de las marcas: revisa los terminos de cada una",
+      "keywords": [
+        "tiendas",
+        "sucursales",
+        "comercios",
+        "poi",
+        "marcas"
+      ],
+      "urls": {
+        "portal": "https://www.alltheplaces.xyz/",
+        "datos": "https://data.alltheplaces.xyz/"
+      },
+      "how_to": "El proyecto publica un GeoJSON por marca (spider). Localiza el archivo en la pagina de datos (open_in_browser o fetch_url) y descargalo con download_file."
+    },
+    {
+      "id": "source_coop",
+      "name": "Source Cooperative",
+      "category": "Catalogos y portales",
+      "desc": "Capas de investigacion compartidas (mas de 5 PB, almacenamiento tipo S3).",
+      "access": [
+        "portal",
+        "download",
+        "stac"
+      ],
+      "verified": true,
+      "license": "Segun cada repositorio",
+      "keywords": [
+        "source cooperative",
+        "source.coop",
+        "radiant earth",
+        "repositorios",
+        "cloud native"
+      ],
+      "urls": {
+        "portal": "https://source.coop/",
+        "documentacion": "https://docs.source.coop/",
+        "ejemplo_stac": "https://source.coop/cboettig/glen"
+      },
+      "how_to": "Navega https://source.coop/<cuenta>/<repo> (open_in_browser o fetch_url). Muchos repos publican COG/GeoParquet/PMTiles accesibles por HTTP; lee el README de cada uno para la URL de datos y la licencia."
+    },
+    {
+      "id": "stac_index",
+      "name": "STAC Index",
+      "category": "Catalogos y portales",
+      "desc": "Directorio de catalogos y APIs STAC del mundo.",
+      "access": [
+        "api",
+        "stac"
+      ],
+      "verified": true,
+      "license": "Directorio libre; cada catalogo tiene su licencia",
+      "keywords": [
+        "stac",
+        "directorio",
+        "catalogos",
+        "imagenes",
+        "raster"
+      ],
+      "urls": {
+        "catalogos_json": "https://stacindex.org/api/catalogs",
+        "portal": "https://stacindex.org/catalogs"
+      },
+      "how_to": "fetch_url a /api/catalogs devuelve el listado JSON de catalogos con su 'url'; luego inspect_service type='stac' y search_stac sobre el elegido. Algunos son protegidos (requieren login)."
+    },
+    {
+      "id": "usgs",
+      "name": "USGS",
+      "category": "Por pais",
+      "desc": "Terreno (3DEP), cobertura del suelo (NLCD), Landsat y sismos.",
+      "access": [
+        "api",
+        "stac",
+        "download"
+      ],
+      "verified": false,
+      "license": "Dominio publico (EE. UU.)",
+      "keywords": [
+        "usgs",
+        "3dep",
+        "nlcd",
+        "landsat",
+        "sismos",
+        "terremotos",
+        "the national map",
+        "elevacion"
+      ],
+      "urls": {
+        "tnm_access": "https://tnmaccess.nationalmap.gov/api/v1/products",
+        "landsat_stac": "https://landsatlook.usgs.gov/stac-server",
+        "sismos": "https://earthquake.usgs.gov/fdsnws/event/1/query"
+      },
+      "how_to": "The National Map: fetch_url a la API 'products' con params {datasets:'Digital Elevation Model (DEM) 1 meter', bbox:'w,s,e,n', max:10}; devuelve URL de descarga. Landsat: search_stac con la URL STAC. Sismos: servicio FDSN con format=geojson."
+    },
+    {
+      "id": "hifld",
+      "name": "Infraestructura de EE. UU. (HIFLD)",
+      "category": "Por pais",
+      "desc": "Hospitales, escuelas y lineas electricas de EE. UU.",
+      "access": [
+        "download",
+        "ogc"
+      ],
+      "verified": true,
+      "status": "HIFLD Open fue dado de baja el 26-ago-2025; solo quedan espejos/archivos",
+      "license": "Segun capa (datos federales de EE. UU.)",
+      "keywords": [
+        "hifld",
+        "hospitales",
+        "escuelas",
+        "lineas electricas",
+        "infraestructura critica",
+        "estados unidos"
+      ],
+      "urls": {
+        "archivo_source_coop": "https://source.coop/seerai/hifld",
+        "espejo_nasa_arcgis_salud": "https://maps.nccs.nasa.gov/mapping/rest/services/hifld_open/public_health/FeatureServer",
+        "archivo_datalumos": "https://www.datalumos.org/datalumos/project/239108/"
+      },
+      "note": "El portal oficial hifld-geoplatform.hub.arcgis.com ya no existe. Las copias son instantaneas de agosto de 2025: pueden estar desactualizadas.",
+      "how_to": "Opciones: el espejo ArcGIS de NASA (inspect_service type='arcgis' y add_remote_layer kind='arcgis_feature' con la URL de la capa, p. ej. .../FeatureServer/0), el archivo en Source Cooperative o DataLumos. Avisa al usuario de que son datos congelados a ago-2025."
+    },
+    {
+      "id": "us_state_gis",
+      "name": "Oficinas SIG estatales de EE. UU.",
+      "category": "Por pais",
+      "desc": "Parcelas, direcciones y zonificacion por estado.",
+      "access": [
+        "ogc",
+        "portal"
+      ],
+      "verified": false,
+      "license": "Varia por estado",
+      "keywords": [
+        "parcelas",
+        "catastro",
+        "zonificacion",
+        "direcciones",
+        "estados",
+        "gis"
+      ],
+      "urls": {
+        "nsgic": "https://www.nsgic.org/"
+      },
+      "how_to": "No hay una API unica: cada estado (y muchos condados) publica un portal propio, casi siempre ArcGIS REST/Hub. Pide al usuario el estado y busca su portal; luego inspect_service type='arcgis' y add_remote_layer. Anade las URL que uses a tu catalogo propio."
+    },
+    {
+      "id": "nps",
+      "name": "Servicio de Parques Nacionales de EE. UU.",
+      "category": "Por pais",
+      "desc": "Limites, senderos e instalaciones de parques nacionales.",
+      "access": [
+        "ogc",
+        "portal"
+      ],
+      "verified": false,
+      "license": "Dominio publico (EE. UU.)",
+      "keywords": [
+        "parques nacionales",
+        "nps",
+        "senderos",
+        "limites",
+        "estados unidos"
+      ],
+      "urls": {
+        "open_data": "https://public-nps.opendata.arcgis.com/",
+        "irma": "https://irma.nps.gov/DataStore/"
+      },
+      "how_to": "El portal Open Data de NPS es un ArcGIS Hub con servicios Feature: busca la capa (open_in_browser) y usa su URL .../FeatureServer/N con add_remote_layer kind='arcgis_feature'."
+    },
+    {
+      "id": "other_national",
+      "name": "Otros datos nacionales y regionales",
+      "category": "Por pais",
+      "desc": "Irlanda, Reino Unido, Australia, Indonesia y otros paises.",
+      "access": [
+        "api",
+        "ogc",
+        "portal"
+      ],
+      "verified": false,
+      "license": "Segun pais",
+      "keywords": [
+        "irlanda",
+        "reino unido",
+        "australia",
+        "indonesia",
+        "nacional",
+        "ckan",
+        "datos abiertos"
+      ],
+      "urls": {
+        "irlanda": "https://data.gov.ie/",
+        "reino_unido": "https://www.data.gov.uk/",
+        "ons_geoportal": "https://geoportal.statistics.gov.uk/",
+        "australia": "https://data.gov.au/",
+        "indonesia_geoportal": "https://tanahair.indonesia.go.id/"
+      },
+      "how_to": "Muchos portales nacionales son CKAN: fetch_url a <portal>/api/3/action/package_search?q=... y descarga los recursos. Los servicios cartograficos suelen ser WMS/WFS o ArcGIS REST: inspect_service. Guarda los que uses en el catalogo propio (custom_sources.json) para no repetir busquedas."
+    },
+    {
+      "id": "canada",
+      "name": "Datos nacionales de Canada",
+      "category": "Por pais",
+      "desc": "Mapas topograficos, censo y lidar.",
+      "access": [
+        "api",
+        "stac",
+        "ogc"
+      ],
+      "verified": false,
+      "license": "Open Government Licence - Canada",
+      "keywords": [
+        "canada",
+        "censo",
+        "lidar",
+        "topografico",
+        "hrdem",
+        "statcan",
+        "nrcan"
+      ],
+      "urls": {
+        "open_canada_ckan": "https://open.canada.ca/data/api/3/action/package_search",
+        "datacube_stac": "https://datacube.services.geo.ca/stac/api",
+        "statcan_limites": "https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/index2021-eng.cfm"
+      },
+      "how_to": "Open Canada es un CKAN (fetch_url a package_search). El datacube de NRCan (HRDEM, lidar, MNE) ofrece STAC y servicios OGC: confirma la URL con inspect_service. Limites del censo: descargas de Statistics Canada."
+    },
+    {
+      "id": "portal_geoestadistico_one",
+      "name": "Portal Geoestadistico de la ONE (Republica Dominicana)",
+      "category": "Por pais",
+      "desc": "Censo 2022 y censos historicos, indicadores demograficos, sociales, economicos, de genero y ambientales por provincia/municipio/distrito, y capas geograficas oficiales (limites, sismos, areas protegidas, vias, salud, educacion). Sin clave.",
+      "access": [
+        "api",
+        "download"
+      ],
+      "verified": true,
+      "license": "Datos oficiales de la ONE: citar 'Oficina Nacional de Estadistica (ONE), Portal Geoestadistico'; revisar la ficha de cada capa o indicador para licencia y notas.",
+      "keywords": [
+        "republica dominicana",
+        "dominicana",
+        "one",
+        "oficina nacional de estadistica",
+        "censo",
+        "censo 2022",
+        "poblacion",
+        "provincia",
+        "municipio",
+        "distrito municipal",
+        "limites",
+        "geoestadistico",
+        "pobreza",
+        "vivienda",
+        "indicadores",
+        "sismos",
+        "areas protegidas",
+        "sinap",
+        "estadisticas"
+      ],
+      "urls": {
+        "portal": "https://portalgeoestadistico.one.gob.do/",
+        "api": "https://portalgeoestadistico-api.one.gob.do/api/v1",
+        "geonode": "https://portalgeoestadistico-geo.one.gob.do"
+      },
+      "how_to": "Con la herramienta portal_geoestadistico: action='search' (indicadores y capas por texto), 'info' (ficha y dimensiones de un indicador), 'indicator' (descarga el indicador, lo une a su capa de limites y lo carga simbolizado; usa filters o latest=true si hay muchos periodos), 'layer' (capa geografica del GeoNode por WFS, con bbox/cql_filter). Tambien se puede consultar a mano: API de indicadores en la url 'api' (/indicator, /indicator/{id}/records) y WFS en 'geonode'/geoserver/ows."
+    },
+    {
+      "id": "mineria_catastro_rd",
+      "name": "Catastro Minero de la Republica Dominicana (Direccion General de Mineria)",
+      "category": "Por pais",
+      "desc": "Concesiones de exploracion y explotacion (metalicas y no metalicas), solicitudes, inactivas, reserva fiscal y artesanal, denuncias, areas protegidas con amortiguamiento y division politica (regiones, provincias, municipios, distritos), con titular, mineral, estado, fechas y area. Servidor ArcGIS abierto, sin clave.",
+      "access": [
+        "api",
+        "download"
+      ],
+      "verified": true,
+      "license": "Datos oficiales de la DGM, informativos: citar 'Direccion General de Mineria (DGM), Catastro Minero' y la fecha de consulta; no sustituyen una certificacion oficial.",
+      "keywords": [
+        "republica dominicana",
+        "dominicana",
+        "mineria",
+        "catastro minero",
+        "concesiones",
+        "concesion minera",
+        "explotacion",
+        "exploracion",
+        "denuncias",
+        "reserva fiscal",
+        "areas protegidas",
+        "amortiguamiento",
+        "caliza",
+        "oro",
+        "titulares",
+        "dgm",
+        "direccion general de mineria",
+        "landfolio"
+      ],
+      "urls": {
+        "portal": "https://mapageneral.mineria.gob.do/Site/",
+        "arcgis": "https://mapageneral.mineria.gob.do/arcgis/rest/services/PortalMapa"
+      },
+      "how_to": "Con la herramienta mineria_catastro: action='layers' (21 capas y grupos), 'info' (campos y valores frecuentes de una capa) y 'load' (descarga y carga en QGIS, con filtros por titular, mineral, estado, ano, area, lugar, bbox o where). A mano: API REST de ArcGIS en .../PortalMapa/{Portal_CM|Portal_RE|Portal_DM|Portal_AP}/MapServer/{id}/query con outFields=* (con campos explicitos falla en GeoJSON), outSR=4326 y f=geojson; maximo 1000 entidades por peticion."
+    },
+    {
+      "id": "ri_parcelario_rd",
+      "name": "Parcelario catastral del Registro Inmobiliario (Republica Dominicana)",
+      "category": "Por pais",
+      "desc": "Visor de parcelas aprobadas, historicas, anuladas y resultantes previo a 2017 del Registro Inmobiliario (Poder Judicial). Las capas se pueden ver como WMS publico; la consulta de parcelas y las descargas KML/Excel del visor exigen una verificacion reCAPTCHA.",
+      "access": [
+        "ogc",
+        "portal"
+      ],
+      "verified": true,
+      "license": "Informacion referencial del Registro Inmobiliario; para datos actualizados o certificados hay que tramitarlos en el RI. Revisa su descargo de responsabilidad.",
+      "keywords": [
+        "republica dominicana",
+        "dominicana",
+        "registro inmobiliario",
+        "ri",
+        "parcelas",
+        "parcelario",
+        "catastro",
+        "catastral",
+        "deslinde",
+        "mensura",
+        "parcelas aprobadas",
+        "parcelas anuladas",
+        "poder judicial"
+      ],
+      "urls": {
+        "visor": "https://servicios.ri.gob.do/ConsultaParcelario",
+        "wms": "https://atlas.ri.gob.do/geoserver/wms"
+      },
+      "how_to": "Con la herramienta ri_parcelario: action='wms' carga las capas de parcelas y limites como mapa (sin tabla de atributos). Para los datos hay que usar el visor (open_in_browser con source_id='ri_parcelario_rd'): zoom entre 15 y 18, activar las capas, boton Descargas (KML o Excel) y resolver la verificacion reCAPTCHA uno mismo; despues cargar el archivo con add_layer. El plugin no automatiza ni evita el captcha."
+    },
+    {
+      "id": "topo_rd_nima",
+      "name": "Hojas topograficas 1:50.000 de la Republica Dominicana (NGA E733, Univ. de Texas)",
+      "category": "Por pais",
+      "desc": "121 hojas GeoPDF 1:50.000 (serie E733 de la NGA/NIMA con el Instituto Cartografico Militar). La Biblioteca Perry-Castaneda de la Univ. de Texas las publica tras un control anti-bots; las mismas hojas estan en la tienda del USGS sin control.",
+      "access": [
+        "download"
+      ],
+      "verified": true,
+      "license": "Dominio publico (producto del gobierno de EE. UU.); cita NGA/NIMA e Instituto Cartografico Militar de la R. Dominicana, y la biblioteca que las aloja.",
+      "keywords": [
+        "republica dominicana",
+        "dominicana",
+        "topografico",
+        "topografia",
+        "hojas 1:50000",
+        "1:50.000",
+        "e733",
+        "nima",
+        "nga",
+        "cartografia",
+        "mapa topografico",
+        "geopdf",
+        "perry-castaneda",
+        "texas",
+        "utexas"
+      ],
+      "urls": {
+        "pagina_utexas": "https://maps.lib.utexas.edu/maps/topo/dominican_republic/",
+        "archivos_usgs": "https://store.usgs.gov/assets/MOD/StoreFiles/NGA/"
+      },
+      "how_to": "Usa topo_rd: action='list' con query ('Barahona', '5970') o bbox, y action='download' sheets=['5970-I'] (maximo 6): baja el GeoPDF del USGS, lo convierte a GeoTIFF y lo carga. La pagina de Texas usa Anubis (anti-bots): no se sortea; si el usuario quiere bajarlas alli, que lo haga en su navegador. Son mapas escaneados, no vectores."
+    },
+    {
+      "id": "sgn_geologia_rd",
+      "name": "Mapas geologicos 1:50.000 del Servicio Geologico Nacional (Rep. Dominicana)",
+      "category": "Por pais",
+      "desc": "Hojas del Mapa Geologico 1:50.000 de la Republica Dominicana en PDF georreferenciado (UTM 19N) con su indice, publicadas por el SGN.",
+      "access": [
+        "download"
+      ],
+      "verified": true,
+      "license": "Servicio Geologico Nacional (SGN): cita 'Servicio Geologico Nacional, Mapa Geologico 1:50.000' y la hoja; verifica condiciones de uso con el SGN.",
+      "keywords": [
+        "republica dominicana",
+        "dominicana",
+        "geologia",
+        "geologico",
+        "mapa geologico",
+        "sgn",
+        "servicio geologico nacional",
+        "1:50000",
+        "hojas geologicas",
+        "litologia",
+        "formaciones"
+      ],
+      "urls": {
+        "pagina": "https://www.sgn.gob.do/images/mapas/cartog_geologica_sgn/cgeo_rd/",
+        "archivos": "https://sgn.gob.do/images/docs/repo/mg50/",
+        "indice": "https://www.sgn.gob.do/images/docs/indices/indice_mapa_geo.pdf"
+      },
+      "how_to": "Usa sgn_geologia: action='list' (query o bbox) y action='download' sheets=['6071-II'] (maximo 6): descarga el PDF georreferenciado, lo convierte a GeoTIFF y lo carga. Son mapas raster (con marco y leyenda), no vectores."
+    },
+    {
+      "id": "siuben_rd",
+      "name": "Datos SIUBEN (Sistema Unico de Beneficiarios, Rep. Dominicana) - ArcGIS Hub",
+      "category": "Por pais",
+      "desc": "Indicadores del Registro Social Universal de Hogares por provincia, municipio y barrio/paraje (alfabetismo, internet, vivienda, agua, combustibles, discapacidad, ingreso, ICV, IVACC, hacinamiento...) como servicios de entidades y shapefiles publicos.",
+      "access": [
+        "api",
+        "download"
+      ],
+      "verified": true,
+      "license": "Datos abiertos del SIUBEN: cita 'SIUBEN, Registro Social Universal de Hogares' el indicador y la fecha de consulta; revisa la licencia de cada conjunto.",
+      "keywords": [
+        "siuben",
+        "registro social",
+        "rsuh",
+        "hogares",
+        "pobreza",
+        "indicadores sociales",
+        "republica dominicana",
+        "dominicana",
+        "ingreso",
+        "icv",
+        "ivacc",
+        "hacinamiento",
+        "alfabetismo",
+        "discapacidad",
+        "barrios",
+        "parajes",
+        "arcgis hub"
+      ],
+      "urls": {
+        "hub": "https://siuben-open-data-siuben.hub.arcgis.com/",
+        "api_busqueda": "https://siuben-open-data-siuben.hub.arcgis.com/api/search/v1/collections/all/items",
+        "servicios": "https://services3.arcgis.com/MbPcl2dKgiRRvTKh/arcgis/rest/services"
+      },
+      "how_to": "Usa arcgis_hub: action='search' (query, type='feature service', level='provincia|municipio|barrio'), 'info' (campos y numero de entidades) y 'load' (descarga y carga en QGIS; where o bbox para filtrar). Cada indicador existe por nivel territorial como capa separada (X_PROVINCIA, X_MUNICIPIOS, X_BARRIOS). Sirve tambien para otros sitios *.hub.arcgis.com con el argumento site."
+    },
+    {
+      "id": "iderd_sini_rd",
+      "name": "IDERD y SINI: geoservicios WMS/WMTS/WFS de la Republica Dominicana",
+      "category": "Por pais",
+      "desc": "GeoServer de la IDERD (limites oficiales: provincias, municipios, distritos municipales; catalogo de metadatos CSW) y del SINI (salud, espacios abiertos, evaluaciones, cuencas, huracan Franklin...), con WMS, WMTS y WFS abiertos.",
+      "access": [
+        "ogc",
+        "download"
+      ],
+      "verified": true,
+      "license": "Datos de la IDERD/SINI y de las instituciones productoras de cada capa: cita la institucion y la fecha de consulta.",
+      "keywords": [
+        "iderd",
+        "sini",
+        "ide",
+        "republica dominicana",
+        "dominicana",
+        "geoservicios",
+        "wfs",
+        "wms",
+        "wmts",
+        "csw",
+        "geoserver",
+        "limites",
+        "provincias",
+        "municipios",
+        "distritos municipales",
+        "division politica",
+        "ign",
+        "infraestructura de datos espaciales"
+      ],
+      "urls": {
+        "directorio": "https://iderd.gob.do/recursos/directorio-de-geoservicios/",
+        "iderd_ows": "https://geoportal.iderd.gob.do/geoserver/ows",
+        "sini_ows": "https://plataforma.sini.gob.do/geoserver/ows",
+        "csw": "https://metadatos.iderd.gob.do/geonetwork/srv/spa/csw"
+      },
+      "how_to": "Usa iderd_geoservicios: action='services' (directorio), 'layers' service='iderd'|'sini' (nombres completos de capas WFS) y 'load' layer='ign:municipios' (descarga WFS en EPSG:4326 con bbox o cql). Para ver sin descargar: add_remote_layer kind='wms' url='https://geoportal.iderd.gob.do/geoserver/ows' layer='ign:provincias'."
+    }
+  ]
+}

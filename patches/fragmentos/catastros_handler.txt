@@ -1,0 +1,281 @@
+    # ================================================================ mineria_catastro
+    def _tool_mineria_catastro(self, args):
+        ct = catastros
+        action = (args.get("action") or "").strip().lower() or ("load" if args.get("layer") else "layers")
+        if action not in ("layers", "info", "load"):
+            raise ToolError("action debe ser layers, info o load.")
+        if action == "layers":
+            return _dump(ct.catalog_view(), 9000)
+        if not args.get("layer"):
+            raise ToolError("Falta 'layer' (clave, grupo o texto). Usa action='layers' para ver las capas.")
+
+        def num(key, cast):
+            return cast(args[key]) if args.get(key) not in (None, "") else None
+
+        try:
+            layers = ct.resolve_layers(args["layer"])
+            max_feat = max(1, min(num("max_features", int) or ct.MAX_FEATURES, ct.MAX_FEATURES))
+            g_from, g_to, min_area = num("granted_from", int), num("granted_to", int), num("min_area_ha", float)
+            where = ct.check_where(args["where"]) if args.get("where") else None
+            if args.get("bbox") is not None:
+                ct._bbox_param(args["bbox"])
+        except (TypeError, ValueError):
+            raise ToolError("granted_from, granted_to, max_features y min_area_ha deben ser numeros.")
+        except ct.CatastroError as exc:
+            raise ToolError(str(exc))
+        place = (args.get("place") or "").strip() or None
+        level = (args.get("place_level") or "").strip().lower() or None
+        if level and level not in ct.PLACE_LEVELS:
+            raise ToolError("place_level debe ser provincia, municipio o distrito.")
+        if action == "info" and len(layers) != 1:
+            raise ToolError("action='info' describe una sola capa: indica su clave exacta.")
+        self._gate(ct.MIN_BASE)
+        pending, state = self._pending()
+        out = {}
+        flt = {"holder": args.get("holder"), "commodity": args.get("commodity"), "concession": args.get("concession"), "status": args.get("status"),
+               "granted_from": g_from, "granted_to": g_to, "min_area_ha": min_area}
+        flt = {k: v for k, v in flt.items() if v not in (None, "")}
+        CITA = "Direccion General de Mineria (DGM), Catastro Minero de la Republica Dominicana (mapageneral.mineria.gob.do). Informativo: no sustituye una certificacion oficial de la DGM."
+
+        def fetch(url, cb, key=None, method="GET", body=None, max_bytes=ct.MAX_BYTES):
+            hit = ct.cache_get(key) if key else None
+            if hit is not None:
+                return cb(hit)
+            kw = {"method": "POST", "body": body, "headers": {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}} if method == "POST" else {"headers": {"Accept": "application/json"}}
+            job = self._job(url, state, max_bytes=max_bytes, timeout_ms=180000, **kw)
+            job.progress.connect(pending.relay_progress)
+
+            def finished(res):
+                if pending._result is not None:      # cancelado por el usuario
+                    return
+                if not res.ok:
+                    return pending.complete(f"{urlparse(url).netloc}: {res.error}", True)
+
+                def ok():
+                    try:
+                        data = ct.parse_arcgis(res.text(), urlparse(url).path.split("/MapServer")[-1] or "capa")
+                        if key:
+                            ct.cache_put(key, data)
+                        cb(data)
+                    except ct.CatastroError as exc:
+                        raise ToolError(str(exc))
+
+                self._guard(pending, ok)
+
+            job.done.connect(finished)
+            job.start()
+
+        def safe(fn):
+            try:
+                return fn()
+            except ct.CatastroError as exc:
+                raise ToolError(str(exc))
+
+        def finish(limit):
+            pending.complete(geodata.untrusted(_dump(out, limit), "mapageneral.mineria.gob.do"), False)
+
+        def write_geojson(feats, prefix):
+            fd, path = tempfile.mkstemp(prefix=prefix, suffix=".geojson", dir=geodata.data_dir())
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump({"type": "FeatureCollection", "features": feats}, fh)
+            return path
+
+        def style_fill(layer, color, kind):
+            try:
+                from qgis.PyQt.QtGui import QColor
+                from qgis.core import QgsFillSymbol, QgsSingleSymbolRenderer
+
+                c = QColor(color)
+                fill = "0,0,0,0" if kind == "div" else f"{c.red()},{c.green()},{c.blue()},110"
+                sym = QgsFillSymbol.createSimple({"color": fill, "outline_color": color, "outline_width": "0.3" if kind == "div" else "0.6"})
+                layer.setRenderer(QgsSingleSymbolRenderer(sym))
+                layer.triggerRepaint()
+                return True
+            except Exception:
+                return False
+
+        def style_by_layer(layer, pairs):
+            try:
+                from qgis.PyQt.QtGui import QColor
+                from qgis.core import QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsRendererCategory
+
+                cats = []
+                for key, nombre, color in pairs:
+                    c = QColor(color)
+                    sym = QgsFillSymbol.createSimple({"color": f"{c.red()},{c.green()},{c.blue()},110", "outline_color": color, "outline_width": "0.6"})
+                    cats.append(QgsRendererCategory(key, sym, nombre))
+                layer.setRenderer(QgsCategorizedSymbolRenderer("capa_mineria", cats))
+                layer.triggerRepaint()
+                return True
+            except Exception:
+                return False
+
+        # ------------------------------------------------------------ info
+        def do_info():
+            lay = layers[0]
+
+            def got_meta(meta):
+                url = safe(lambda: ct.u_query(lay, geometry_out=False, fmt="json"))
+                fetch(url, lambda attrs: got_attrs(meta, attrs), url)
+
+            def got_attrs(meta, attrs):
+                out.update(safe(lambda: ct.describe_layer(lay, meta, attrs)))
+                out["filtros_sql"] = "Con 'where' usa estos nombres de campo; el texto distingue acentos (para buscar sin tildes usa holder, commodity, concession o status)."
+                out["cita"] = CITA
+                finish(12000)
+
+            fetch(ct.u_meta(lay), got_meta, ct.u_meta(lay))
+
+        # ------------------------------------------------------------ load
+        def resolve_place(cb):
+            order = [level] if level else ["provincia", "municipio", "distrito"]
+
+            def try_level(i):
+                lv = order[i]
+                fetch(ct.u_place_names(lv), lambda data: got_names(i, lv, data), ct.u_place_names(lv))
+
+            def got_names(i, lv, data):
+                items = safe(lambda: ct.parse_place_names(data, lv))
+                hits = ct.match_place(items, place, args.get("province"), lv)
+                if len(hits) > 1:
+                    raise ToolError(f"'{place}' coincide con varios {lv}s: {', '.join(ct.describe_place(h, lv) for h in hits[:12])}. Indica place_level y/o province.")
+                if hits:
+                    item = hits[0]
+                    out["lugar"] = {"nombre": ct.describe_place(item, lv), "nivel": lv}
+                    url = ct.u_place_geom(lv, item)
+                    return fetch(url, lambda g: cb(safe(lambda: ct.parse_place_geom(g))), url)
+                if i + 1 < len(order):
+                    return try_level(i + 1)
+                raise ToolError(f"No encuentro '{place}' como {' ni '.join(order)}. Revisa el nombre (se ignoran tildes y mayusculas).")
+
+            try_level(0)
+
+        def fetch_pages(lay, geom, cb):
+            feats = []
+
+            def step(offset):
+                count = min(ct.PAGE, max_feat - len(feats))
+                if geom is not None:
+                    body = safe(lambda: ct.post_body(lay, where=where, bbox=args.get("bbox"), offset=offset, count=count, geometry=geom))
+                    fetch(ct.u_layer(lay, "/query"), lambda d: got(d, count), None, "POST", body)
+                else:
+                    url = safe(lambda: ct.u_query(lay, where=where, bbox=args.get("bbox"), offset=offset, count=count))
+                    fetch(url, lambda d: got(d, count), url)
+
+            def got(data, count):
+                page = data.get("features")
+                if page is None:
+                    raise ToolError("El servidor no devolvio entidades: revisa la capa o el filtro 'where'.")
+                feats.extend(page)
+                more = len(page) >= count or bool(data.get("exceededTransferLimit"))
+                if more and len(feats) < max_feat:
+                    return step(len(feats))
+                cb(feats, more and len(feats) >= max_feat)
+
+            step(0)
+
+        def do_load():
+            if place:
+                resolve_place(run_layers)
+            else:
+                run_layers(None)
+
+        def run_layers(geom):
+            got = []
+
+            def nxt(i):
+                if i >= len(layers):
+                    return assemble(got)
+                fetch_pages(layers[i], geom, lambda feats, trunc: (got.append((layers[i], feats, trunc)), nxt(i + 1)))
+
+            nxt(0)
+
+        def assemble(got):
+            all_fields = bool(args.get("all_fields"))
+            parts, notes, skipped_layers = [], [], []
+            for lay, feats, trunc in got:
+                kept, skipped = safe(lambda: ct.prepare(feats, lay, flt, all_fields))
+                if skipped:
+                    skipped_layers.append(f"{lay['key']} (sin campo para: {', '.join(skipped)})")
+                    continue
+                if trunc:
+                    notes.append(f"{lay['key']}: se cargaron solo {max_feat} entidades; sube max_features o acota con filtros.")
+                parts.append((lay, kept))
+            if skipped_layers:
+                notes.append("Capas omitidas porque no tienen el campo del filtro: " + "; ".join(skipped_layers) + ".")
+            total = sum(len(k) for _, k in parts)
+            if not parts:
+                raise ToolError("Ninguno de los filtros aplica a las capas pedidas (" + "; ".join(skipped_layers) + "). Usa action='info' para ver sus campos.")
+            if not total:
+                raise ToolError("Ninguna entidad cumple los filtros" + (f" en {out['lugar']['nombre']}" if out.get("lugar") else "") + ". Prueba con menos filtros o revisa los valores con action='info'.")
+            label = args.get("name")
+            made = []
+            groups = [(None, [f for _, k in parts for f in k], parts)] if (args.get("merge") and len(parts) > 1) else [(lay, k, [(lay, k)]) for lay, k in parts if k]
+            for lay, feats, members in groups:
+                text = label or (lay["nombre"] if lay else "Catastro minero")
+                if label and len(groups) > 1:
+                    text = f"{label} - {lay['nombre']}"
+                path = write_geojson(feats, "mineria_")
+                layer = QgsVectorLayer(path, text[:90], "ogr")
+                info = {"entidades": len(feats), "archivo": path}
+                if lay:
+                    info["capa_origen"] = lay["key"]
+                else:
+                    info["capas_origen"] = [m[0]["key"] for m in members]
+                if layer.isValid():
+                    add_result_layer(layer)
+                    info["capa"] = layer.name()
+                    if lay:
+                        style_fill(layer, lay["color"], lay["tipo"])
+                    else:
+                        style_by_layer(layer, [(m[0]["key"], m[0]["nombre"], m[0]["color"]) for m in members])
+                else:
+                    info["aviso"] = "No se pudo abrir el archivo como capa; esta en 'archivo'."
+                made.append(info)
+            out["capas"] = made
+            out["total_entidades"] = total
+            out["resumen"] = ct.summarize([f for _, k in parts for f in k])
+            if flt:
+                out["filtros"] = flt
+            if notes:
+                out["avisos"] = notes
+            out["cita"] = CITA
+            finish(9000)
+
+        starters = {"info": do_info, "load": do_load}
+        self._guard(pending, starters[action])
+        return pending
+
+    # ================================================================ ri_parcelario
+    def _tool_ri_parcelario(self, args):
+        ct = catastros
+        action = (args.get("action") or "").strip().lower() or ("wms" if args.get("layers") else "layers")
+        if action not in ("layers", "wms"):
+            raise ToolError("action debe ser layers o wms.")
+        if action == "layers":
+            return _dump(ct.ri_overview(), 6000)
+        try:
+            sel = ct.resolve_ri(args.get("layers"))
+        except ct.CatastroError as exc:
+            raise ToolError(str(exc))
+        self._gate(ct.RI_WMS)
+        out = {"capas": []}
+        for item in sel:
+            text = (args.get("name") + " - " if args.get("name") else "") + item["nombre"]
+            layer = QgsRasterLayer(ct.ri_wms_uri(item["typename"]), text[:90], "wms")
+            if not layer.isValid():
+                out.setdefault("errores", []).append(f"{item['key']}: QGIS no pudo abrir la capa WMS")
+                continue
+            try:
+                layer.setOpacity(0.7)
+            except Exception:
+                pass
+            add_result_layer(layer)
+            out["capas"].append({"clave": item["key"], "capa": layer.name()})
+        if not out["capas"]:
+            raise ToolError("QGIS no pudo abrir ninguna capa WMS del RI (" + "; ".join(out.get("errores", [])) + "). Comprueba la conexion.")
+        out["aviso"] = ("Son capas de mapa (WMS) sin tabla de atributos; las parcelas se ven acercando la escala (zoom de calle). "
+                        "Para los datos de una parcela el RI exige una verificacion reCAPTCHA en su visor: descargalos tu mismo (Descargas > KML o Excel) y pasame el archivo.")
+        out["cita"] = "Registro Inmobiliario de la Republica Dominicana, Consulta parcelario catastral (servicios.ri.gob.do/ConsultaParcelario). Informacion referencial."
+        return _dump(out, 5000)
+

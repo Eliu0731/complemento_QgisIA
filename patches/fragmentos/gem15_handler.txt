@@ -1,0 +1,164 @@
+    # ================================================================ gem15
+    def _tool_gem15(self, args):
+        gm = gem15
+        action = (args.get("action") or "").strip().lower() or ("load" if args.get("bbox") is not None else "info")
+        if action not in ("info", "cells", "load"):
+            raise ToolError("action debe ser info, cells o load.")
+        if args.get("bbox") is None:
+            if action != "info":
+                raise ToolError("Falta 'bbox' [oeste, sur, este, norte] en grados.")
+            return _dump(gm.describe(), 6000)
+        try:
+            bbox = gm.parse_bbox(args["bbox"])
+            product, bands, band_names = gm.parse_product(args)
+            dst_epsg = gm.parse_crs(args.get("crs"))
+            resampling = gm.parse_resampling(args.get("resampling"))
+            cells = gm.cells_for_bbox(bbox)
+        except gm.GemError as exc:
+            raise ToolError(str(exc))
+        est = gm.estimate(bbox, len(bands))
+        if action == "load" and est["mb_sin_comprimir"] > settings.max_download_mb():
+            raise ToolError(
+                f"El recorte ocuparia ~{est['mb_sin_comprimir']} MB sin comprimir (limite de descarga: {settings.max_download_mb()} MB). "
+                "Acota el bbox, pide menos bandas o sube el limite en Ajustes > Adjuntos y datos."
+            )
+        self._gate(gm.STAC_BASE)
+        stem = "gem15_{}_{}".format(product, "_".join(("%.4f" % v).replace("-", "m").replace(".", "p") for v in bbox))
+        dest = os.path.join(geodata.data_dir("downloads"), geodata.safe_filename(stem + ".tif", "gem15.tif"))
+        base, ext = os.path.splitext(dest)
+        n = 1
+        while os.path.exists(dest):
+            n += 1
+            dest = f"{base}_{n}{ext}"
+        if action == "load":
+            ok, _ = self.confirm(
+                "Recortar GEM-15 (Google Elevation Models)",
+                (args.get("reason") or "Recorte de elevacion a 15 m solicitado por el agente.")
+                + f"\n{gm.PRODUCTS[product]['nombre']}, banda(s): {', '.join(band_names)}. Hasta {len(cells)} celda(s) de 1x1 grado."
+                + f"\n~{est['mb_sin_comprimir']} MB sin comprimir (el archivo final va comprimido).\nDestino: {dest}",
+                gm.DATA_BASE,
+                False,
+            )
+            if not ok:
+                raise ToolError("El usuario rechazo la descarga. No la reintentes sin preguntar.")
+        pending, state = self._pending()
+        groups = sorted({c["group"] for c in cells})
+        avail = {}
+
+        def urls_of(c):
+            return {"celda": c["cell"], "grupo": c["group"], "url_dtm": gm.asset_url(c["group"], c["cell"], "dtm"),
+                    "url_dsm": gm.asset_url(c["group"], c["cell"], "dsm"), "item_stac": gm.item_url(c["group"], c["cell"])}
+
+        def all_groups_ready():
+            present = [c for c in cells if c["cell"] in avail.get(c["group"], ())]
+            missing = [c["cell"] for c in cells if c not in present]
+            if not present:
+                return pending.complete("GEM-15 no tiene celdas en ese bbox (mar abierto o fuera de 61S-84N). Revisa las coordenadas: [oeste, sur, este, norte].", True)
+            if action == "cells":
+                out = {"bbox": list(bbox), "celdas": [urls_of(c) for c in present], "sin_cobertura": missing, "estimacion_recorte": est,
+                       "uso": "Para ver una celda sin descargarla: add_remote_layer(kind='cog', url=url_dtm). Para recortar: gem15 action='load'.", "cita": gm.CITA}
+                return pending.complete(_dump(out, 8000), False)
+            start_clip(present, missing)
+
+        def start_clip(present, missing):
+            sources = [{"cell": c["cell"], "url": gm.asset_url(c["group"], c["cell"], product)} for c in present]
+            clon, clat = (bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0
+            centre = next((c for c in present if c["lon0"] <= clon < c["lon0"] + 1 and c["lat0"] <= clat < c["lat0"] + 1), present[0])
+            layer_name = args.get("name") or f"GEM-15 {product.upper()} ({band_names[0]})"
+
+            def work(task):
+                from osgeo import gdal, osr
+
+                return gm.clip(sources, bbox, bands, band_names, dest, gdal, osr, dst_epsg=dst_epsg, resampling=resampling,
+                               progress=task.setProgress, cancelled=task.isCanceled, centre=centre)
+
+            def finished(exc, value=None):
+                if pending._result is not None:      # cancelado por el usuario
+                    return
+                if exc is not None or not value:
+                    try:
+                        os.remove(dest)
+                    except OSError:
+                        pass
+                    reason = str(exc).strip() if exc is not None else "sin resultado"
+                    return pending.complete("No se pudo recortar GEM-15: " + reason[:500], True)
+
+                def ok():
+                    out = {"archivo": dest, "bytes": os.path.getsize(dest), "producto": product, "bandas": band_names, "bbox": list(bbox),
+                           "celdas": value["celdas_usadas"], "tamano_px": [value["ancho"], value["alto"]], "crs": f"EPSG:{value['epsg']}",
+                           "resolucion": value["resolucion"], "remuestreo": value["remuestreo"], "validos_pct": value["validos_pct"],
+                           "min": value["min"], "max": value["max"], "cita": gm.CITA}
+                    notes = []
+                    if value["celdas_omitidas"]:
+                        notes.append("Celdas que no se pudieron abrir: " + "; ".join(value["celdas_omitidas"]))
+                    if missing:
+                        notes.append("Sin cobertura GEM-15 en: " + ", ".join(missing))
+                    if value["validos_pct"] < 90:
+                        notes.append("El %s%% de los pixeles es NaN (mar, huecos del dato o relieve abrupto): es una propiedad de GEM-15, no un fallo del recorte." % round(100 - value["validos_pct"], 1))
+                    if product == "dsm":
+                        notes.append("Es un modelo de SUPERFICIE (incluye arboles y edificios): no lo uses como terreno para hidrologia o pendientes.")
+                    notes.append("Alturas ortometricas (EGM96), no elipsoidales; revisa el datum si lo combinas con otro MDE.")
+                    out["avisos"] = notes
+                    layer = QgsRasterLayer(dest, layer_name)
+                    if layer.isValid():
+                        try:
+                            _style_dem(layer, value["min"], value["max"])
+                        except Exception:
+                            pass
+                        add_result_layer(layer)
+                        out["capa"] = _layer_summary(layer)
+                    else:
+                        out["capa"] = "El archivo se creo pero QGIS no pudo abrirlo; usa add_layer con la ruta."
+                    pending.complete(_dump(out, 5000), False)
+
+                self._guard(pending, ok)
+
+            task = QgsTask.fromFunction("GEM-15: recortando el bbox", work, on_finished=finished)
+            state["job"] = task
+            pending.keepalive = (state, task, sources)
+            try:
+                task.progressChanged.connect(pending.relay_progress)
+            except Exception:
+                pass
+            QgsApplication.taskManager().addTask(task)
+
+        def next_group(i):
+            if pending._result is not None:
+                return
+            if i >= len(groups):
+                return all_groups_ready()
+            g = groups[i]
+            hit = gm.cache_get(g)
+            if hit is not None:
+                avail[g] = hit
+                return next_group(i + 1)
+            job = self._job(gm.group_catalog_url(g), state, max_bytes=gm.MAX_GROUP_BYTES, timeout_ms=60000, headers={"Accept": "application/json"})
+            job.progress.connect(pending.relay_progress)
+
+            def finished(res):
+                if pending._result is not None:
+                    return
+                if res.status == 404:                 # grupo sin celdas (todo mar)
+                    avail[g] = set()
+                    gm.cache_put(g, set())
+                    return next_group(i + 1)
+                if not res.ok:
+                    return pending.complete(f"storage.googleapis.com: {res.error}", True)
+
+                def ok():
+                    try:
+                        ids = gm.parse_group_catalog(res.text())
+                    except gm.GemError as exc:
+                        raise ToolError(str(exc))
+                    gm.cache_put(g, ids)
+                    avail[g] = ids
+                    next_group(i + 1)
+
+                self._guard(pending, ok)
+
+            job.done.connect(finished)
+            job.start()
+
+        next_group(0)
+        return pending
+
