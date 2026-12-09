@@ -11,7 +11,9 @@ _VISION_PATTERNS = {
     "openai": r"^(gpt-4o|gpt-4\.1|gpt-4\.5|gpt-5|chatgpt-4o|o1|o3|o4)",
     "qwen": r"(vl|omni|qvq)",
     "groq": r"(llama-4|llava|vision|scout|maverick)",
-    "openrouter": r"(vision|vl|gpt-4o|gpt-4\.1|gpt-5|claude|gemini|llama-4|pixtral|gemma-3|qwen.*vl|grok-4)",
+    # Meta Muse (Ember/Spark/Wonder): entrada nativa de texto, imagen, video, audio y PDF.
+    "meta": r"muse",
+    "openrouter": r"(vision|vl|gpt-4o|gpt-4\.1|gpt-5|claude|gemini|llama-4|pixtral|gemma-3|qwen.*vl|grok-4|muse)",
     "ollama": r"(llava|vision|\bvl\b|-vl|vl:|gemma3|minicpm-v|bakllava|moondream|llama4|qwen2\.5vl|qwen3-vl)",
     # DeepSeek: desde V4.1 Flash (sep. 2026) el id "deepseek-flash" acepta imagenes; los ids
     # antiguos "deepseek-v4-flash"/"deepseek-v4-pro"/"deepseek-chat" se tratan como solo texto

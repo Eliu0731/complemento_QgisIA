@@ -2,8 +2,8 @@
 
 Complemento (plugin) de QGIS que añade un **panel de chat con un agente de IA** que trabaja sobre tu proyecto: inspecciona capas, consulta atributos, calcula estadísticas, ejecuta algoritmos de Processing y código PyQGIS (con confirmación), adjunta imágenes y documentos, y descarga datos de plataformas geográficas abiertas. No usa MCP, ni servidores propios, ni librerías externas: solo la API del proveedor que elijas con tu propia clave.
 
-- **Versión actual:** 0.6.6 (experimental). QGIS ≥ 3.28, compatible con Qt6.
-- **Proveedores:** Anthropic (Claude), Google Gemini, Alibaba Qwen, DeepSeek, OpenAI, Groq, OpenRouter, Ollama (local) y cualquier servidor compatible con OpenAI.
+- **Versión actual:** 0.6.7 (experimental). QGIS ≥ 3.28, compatible con Qt6.
+- **Proveedores:** Anthropic (Claude), Google Gemini, Alibaba Qwen, DeepSeek, OpenAI, Meta (Muse Ember), Groq, OpenRouter, Ollama (local) y cualquier servidor compatible con OpenAI.
 - **Idioma de trabajo:** español (mensajes del agente, documentación y changelogs).
 
 > Estado honesto: la lógica se prueba con una suite sintética (sin red ni QGIS reales) y además se ha validado a mano, con datos reales, dentro de un QGIS 3.44 para la mayoría de las herramientas dominicanas, GEM-15, animaciones, `weather_models` y `portal_geoestadistico`. Hay herramientas **sin probar con cuenta o clave real** (ver [Limitaciones](#limitaciones-y-pendientes)).
@@ -67,7 +67,7 @@ Dependencias opcionales: Pillow (animaciones; viene con QGIS en la mayoría de i
 
 ## Estructura del repositorio
 ```
-plugin/qgis_claude_agent/   Código del complemento (v0.6.6, idéntico al instalado y validado)
+plugin/qgis_claude_agent/   Código del complemento (v0.6.7, idéntico al instalado y validado)
   tests/test_animation.py   42 pruebas del módulo de animación (corren fuera de QGIS)
 tests/                      Suite sintética (stubs de QGIS en tests/qgis, PyQt5 requerido)
   bloques/                  Bloques de pruebas que cada parche añadió a test_v04.py
@@ -97,7 +97,7 @@ Sin probar con cuenta, clave o datos reales: `ewds_download` (GloFAS), `asf_sear
 ## Documentación
 - [Historial v0.1 – v0.6.0 y decisiones](docs/changelog_historial.md)
 - [v0.6.1 – v0.6.3](docs/changelog_v0.6.1-0.6.3.md) · [GloFAS/EWDS](docs/ewds_v0.6.1.md)
-- [v0.6.4 Catastros](docs/changelog_v0.6.4.md) · [v0.6.5 GEM-15](docs/changelog_v0.6.5.md) · [v0.6.6 Datos dominicanos](docs/changelog_v0.6.6.md)
+- [v0.6.4 Catastros](docs/changelog_v0.6.4.md) · [v0.6.5 GEM-15](docs/changelog_v0.6.5.md) · [v0.6.6 Datos dominicanos](docs/changelog_v0.6.6.md) · [v0.6.7 Meta Muse Ember](docs/changelog_v0.6.7.md)
 - [Guía de desarrollo y parches](docs/DESARROLLO.md)
 
 ## Créditos y citas de datos

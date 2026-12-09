@@ -65,6 +65,33 @@ assert api.make_client("openai", "k", "https://api.openai.com/v1").token_param =
 assert api.make_client("anthropic", "k", "https://api.anthropic.com")._chat_url() == "https://api.anthropic.com/v1/messages"
 print("4 OK factory")
 
+# 4b. Meta (Muse Ember): proveedor OpenAI-compatible con token_param canonico, vision y ajustes
+mp = providers.PROVIDERS["meta"]
+assert mp["kind"] == "openai" and mp["base_url"] == "https://api.meta.ai/v1" and mp["needs_key"] and mp["env"] == "META_API_KEY"
+assert mp["models"][0] == "muse-ember-1.1" and "muse-ember-1.0" in mp["models"] and mp["probe_model"] == "muse-ember-1.1"
+cm = api.make_client("meta", "k", mp["base_url"])
+assert cm.token_param == "max_completion_tokens" and cm.probe_model == "muse-ember-1.1" and not cm.replay_reasoning
+assert cm._chat_url() == "https://api.meta.ai/v1/chat/completions" and cm._models_url() == "https://api.meta.ai/v1/models"
+body = cm._prepare({"model": "muse-ember-1.1", "max_tokens": 123, "system": [{"type": "text", "text": "s"}],
+                    "messages": [{"role": "user", "content": [{"type": "text", "text": "hola"}]}]})
+assert body["model"] == "muse-ember-1.1" and body["max_completion_tokens"] == 123 and "max_tokens" not in body, body
+cm._send = lambda url, body=None: (200, json.dumps({"data": [{"id": "muse-ember-1.1"}, {"id": "muse-image-1"}, {"id": "muse-voice-transcribe"}, {"id": "muse-spark-1.1"}, {"id": "segment-anything-3"}]}), "")
+assert cm.list_models() == ["muse-ember-1.1", "muse-spark-1.1"], cm.list_models()
+calls = []
+def _probe(url, body=None):
+    calls.append(url)
+    if url.endswith("/models"): return (404, "{}", "")
+    return (200, json.dumps({"choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}]}), "")
+cm._send = _probe; cm.check_key(); assert calls == ["https://api.meta.ai/v1/models", "https://api.meta.ai/v1/chat/completions"], calls
+from qgis_claude_agent import capabilities
+assert capabilities.supports_vision("meta", "muse-ember-1.1") and capabilities.supports_vision("meta", "muse-ember-1.0")
+assert capabilities.supports_vision("openrouter", "meta/muse-ember") and "meta/muse-ember" in providers.PROVIDERS["openrouter"]["models"]
+assert not capabilities.supports_vision("meta", "muse-ember-1.1", False)
+settings.set_provider("meta"); assert settings.get_provider() == "meta" and settings.get_model("meta") == "muse-ember-1.1"
+os.environ["META_API_KEY"] = "meta-k"; assert settings.get_api_key("meta") == "meta-k"
+assert settings.get_base_url("meta") == "https://api.meta.ai/v1"
+print("4b OK meta (muse-ember)")
+
 # 5. settings per provider
 settings.set_provider("deepseek"); assert settings.get_provider() == "deepseek"
 assert settings.get_model("deepseek") == "deepseek-flash" and settings.get_model("openai") == "gpt-4.1"

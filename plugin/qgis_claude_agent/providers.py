@@ -1,8 +1,8 @@
 """Catalogo de proveedores de modelos.
 
 Todos los proveedores que no son Anthropic se hablan con el dialecto
-"chat/completions" de OpenAI, que DeepSeek, Gemini, Groq, OpenRouter, Ollama y
-otros exponen. Los nombres de modelo cambian con frecuencia: la lista de aqui
+"chat/completions" de OpenAI, que DeepSeek, Gemini, Meta (Muse), Groq, OpenRouter,
+Ollama y otros exponen. Los nombres de modelo cambian con frecuencia: la lista de aqui
 son solo valores iniciales; el boton de refrescar del panel consulta
 /models del proveedor y el campo de modelo acepta cualquier id escrito a mano.
 """
@@ -114,6 +114,25 @@ PROVIDERS = {
             "Los modelos Qwen abiertos tambien estan en OpenRouter y en Ollama."
         ),
     },
+    "meta": {
+        "label": "Meta (Muse Ember / Spark)",
+        "kind": "openai",
+        "base_url": "https://api.meta.ai/v1",
+        # Muse Ember 1.1 (dic. 2026): modelo pequeno y barato para trabajo agentico repetitivo; 1.0 sigue disponible.
+        "models": ["muse-ember-1.1", "muse-ember-1.0"],
+        "key_url": "https://dev.meta.ai/api-keys",
+        "env": "META_API_KEY",
+        "needs_key": True,
+        # Meta acepta max_tokens solo como alias obsoleto de max_completion_tokens.
+        "token_param": "max_completion_tokens",
+        # Si /models no responde con el formato esperado, se valida con una llamada minima de chat.
+        "probe_model": "muse-ember-1.1",
+        "note": (
+            "Meta Model API (api.meta.ai/v1, compatible con OpenAI). Muse Ember es un modelo ligero para tareas repetidas "
+            "(herramientas, subtareas de codigo, extraccion) y admite imagenes. La version 1.1 es gratis hasta el 15 de diciembre "
+            "de 2026 (11:59 pm hora del Pacifico); despues se factura por consumo. La clave se crea en dev.meta.ai."
+        ),
+    },
     "groq": {
         "label": "Groq",
         "kind": "openai",
@@ -129,7 +148,7 @@ PROVIDERS = {
         "label": "OpenRouter (cientos de modelos)",
         "kind": "openai",
         "base_url": "https://openrouter.ai/api/v1",
-        "models": ["openrouter/auto"],
+        "models": ["openrouter/auto", "meta/muse-ember"],
         "key_url": "https://openrouter.ai/keys",
         "env": "OPENROUTER_API_KEY",
         "needs_key": True,

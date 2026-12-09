@@ -20,7 +20,7 @@ RETRY_STATUS = {429, 500, 502, 503, 529}
 MAX_RETRIES = 3
 _SKIP_MODEL_WORDS = (
     "embed", "whisper", "tts", "moderation", "dall-e", "image", "rerank", "transcribe", "guard",
-    "live", "veo", "lyria", "translate", "omni-flash", "deep-research", "computer-use", "robotics", "audio", "realtime", "imagen",
+    "live", "veo", "lyria", "translate", "omni-flash", "deep-research", "computer-use", "robotics", "audio", "realtime", "imagen", "segment",
 )
 
 

@@ -23,6 +23,7 @@ assert capabilities.supports_vision("anthropic", "claude-sonnet-5-5") and capabi
 assert capabilities.supports_vision("qwen", "qwen3-vl-plus") and not capabilities.supports_vision("qwen", "qwen3.8-max")
 assert capabilities.supports_vision("deepseek", "deepseek-flash") and not capabilities.supports_vision("deepseek", "deepseek-v4-flash") and not capabilities.supports_vision("deepseek", "deepseek-chat") and capabilities.supports_vision("deepseek", "deepseek-v4-flash", True)
 assert not capabilities.supports_vision("anthropic", "claude-sonnet-5-5", False) and capabilities.supports_native_pdf("anthropic") and not capabilities.supports_native_pdf("openai")
+assert capabilities.supports_vision("meta", "muse-ember-1.1") and capabilities.supports_vision("openrouter", "meta/muse-ember") and not capabilities.supports_native_pdf("meta")
 print("1 OK vision/PDF nativo (heuristica + forzado)")
 
 # ---------- 2. imagen: reducida, comprimida, bloque correcto
