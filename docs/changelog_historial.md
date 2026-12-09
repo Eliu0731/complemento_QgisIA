@@ -1,6 +1,6 @@
 # qgis_claude_agent: historial de versiones y estado
 
-Las versiones 0.6.1 a 0.6.7 están en los archivos `changelog_v0.6.*.md` y `ewds_v0.6.1.md` de esta misma carpeta.
+Las versiones 0.6.1 a 0.6.8 están en los archivos `changelog_v0.6.*.md` y `ewds_v0.6.1.md` de esta misma carpeta.
 
 ## v0.6.0 (2026-12-03)
 - `animate_layers` con composición del fotograma. Nuevos parámetros: `layout` (`map` | `chart_right` | `chart_bottom`), `aspect` (16:9 por defecto con panel; `auto` según la extensión), `panel_ratio`, `theme` (`light` | `dark`; dark fija también el fondo del mapa), `subtitle`, `source`, `projected_from`, `legend`/`legend_layers`/`legend_title`/`legend_position`/`legend_scale`, `scale_bar`, `north_arrow` y el objeto `chart`. Con panel, leyenda, barra de escala y norte van activados por defecto, el ancho por defecto es 1280 y el rótulo sobre el mapa se desactiva (la fecha va grande en el panel).

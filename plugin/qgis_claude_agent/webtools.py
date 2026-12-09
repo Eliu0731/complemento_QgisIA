@@ -19,12 +19,13 @@ from urllib.parse import urlencode, urlparse
 from qgis.PyQt.QtCore import QTimer, QUrl
 from qgis.core import QgsApplication, QgsProject, QgsRasterLayer, QgsTask, QgsVectorLayer
 
-from . import geodata, settings, edl, meteomodels, portalone, catastros, gem15, dominicana
+from . import geodata, settings, edl, meteomodels, portalone, catastros, gem15, dominicana, georef
 from .net import HttpJob
 from .tools import (
     PendingTool,
     RichResult,
     ToolError,
+    find_layer,
     _dump,
     _layer_summary,
     add_result_layer,
@@ -34,6 +35,7 @@ from .tools import (
 
 NET_TOOLS = {"ewds_download", "fetch_url", "inspect_service", "search_stac", "download_file", "gbif_occurrences", "overpass_query", "maplark_query", "opentopography_dem", "asf_search", "asf_download", "weather_data", "portal_geoestadistico", "mineria_catastro", "ri_parcelario", "gem15", "topo_rd", "sgn_geologia", "arcgis_hub", "iderd_geoservicios", "weather_models", "add_remote_layer", "open_in_browser"}
 DATA_WRITE_TOOLS = {"ewds_download", "add_remote_layer", "download_file", "gbif_occurrences", "overpass_query", "maplark_query", "opentopography_dem", "asf_search", "asf_download", "weather_data", "portal_geoestadistico", "mineria_catastro", "ri_parcelario", "gem15", "topo_rd", "sgn_geologia", "arcgis_hub", "iderd_geoservicios", "weather_models"}
+LOCAL_WRITE_TOOLS = {"georreferenciar"}      # escriben un archivo nuevo pero no usan la red
 VISION_TOOLS = {"capture_map"}
 FETCH_MAX_BYTES = 5_000_000
 FETCH_TEXT_CHARS = 12000
@@ -463,6 +465,28 @@ SCHEMAS = [
         },
     },
     {
+        "name": "georreferenciar",
+        "description": "Georreferencia un mapa escaneado o una foto aerea SIN coordenadas a partir de puntos de control que da el usuario (pixel -> coordenada). Crea un GeoTIFF NUEVO (el original no se toca) y lo carga. Dos pasos: 1) action='check' (por defecto) ajusta y devuelve el error por punto, el RMSE (en metros y en pixeles), la validacion cruzada y avisos (pocos puntos, mala distribucion, coordenadas invertidas, puntos sospechosos) SIN escribir nada; ensenale el resultado al usuario; 2) action='apply' escribe el GeoTIFF. Puntos: [{nombre, px, py, x, y}] o [{px, py, lon, lat}]; px/py en pixeles desde la ESQUINA SUPERIOR IZQUIERDA (y hacia abajo), x/y o lon/lat en el 'crs' dado (acepta decimales, 18°12'30\"N, hemisferios N/S/E/O). El usuario te da las coordenadas: NUNCA las inventes ni las deduzcas de la imagen. Minimo 3 puntos (2 con similitud); lo recomendable son 4-6 repartidos por las esquinas y el centro. Metodos: auto (por defecto: compara por validacion cruzada), helmert (similitud), afin, poly2, poly3, tps (spline: pasa exacto por los puntos y esconde errores). Con el mismo error en varios puntos usa omitir=['P3'] para repetir sin uno.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "image": {"type": "string", "description": "Ruta local de la imagen (JPG, PNG, TIFF...) o nombre/id de una capa raster del proyecto. No admite URL: descargala antes."},
+                "gcps": {"type": "array", "description": "Puntos de control: {nombre?, px, py, x, y} o {nombre?, px, py, lon, lat}. px/py: pixeles desde arriba a la izquierda.", "items": {"type": "object"}},
+                "crs": {"type": "string", "description": "CRS de las coordenadas de los puntos (ej. 'EPSG:32619', 'EPSG:4326'). Obligatorio con x/y; con lon/lat es EPSG:4326 por defecto. Pregunta al usuario, no lo adivines."},
+                "method": {"type": "string", "enum": ["auto", "helmert", "afin", "poly2", "poly3", "tps"]},
+                "action": {"type": "string", "enum": ["check", "apply"], "description": "check (por defecto): solo calcula y evalua; apply: escribe el GeoTIFF y lo carga."},
+                "target_crs": {"type": "string", "description": "CRS del GeoTIFF resultante; por defecto el CRS proyectado en metros del ajuste (UTM si los puntos eran lat/lon)."},
+                "omitir": {"type": "array", "items": {"type": "string"}, "description": "Nombres de puntos que no se usan en el ajuste."},
+                "resampling": {"type": "string", "enum": ["near", "bilinear", "cubic"], "description": "Remuestreo al reproyectar (por defecto bilinear)."},
+                "output": {"type": "string", "description": "apply: ruta .tif de salida (pide permiso; no sobrescribe). Por defecto una carpeta propia del plugin."},
+                "name": {"type": "string", "description": "apply: nombre de la capa resultante."},
+                "forzar": {"type": "boolean", "description": "apply: escribe aunque el ajuste sea malo (>10 px de error). Solo si el usuario lo pide."},
+                "reason": {"type": "string"},
+            },
+            "required": ["image", "gcps"],
+        },
+    },
+    {
         "name": "capture_map",
         "description": "Captura el mapa actual como imagen para que lo veas (requiere un modelo con vision). Devuelve ademas extension, escala y capas visibles. Util para comprobar visualmente un resultado o describir un mapa.",
         "input_schema": {"type": "object", "properties": {}},
@@ -479,6 +503,7 @@ SCHEMAS = [
 
 TOOL_SCHEMAS.extend(SCHEMAS)
 WRITE_TOOLS.update(DATA_WRITE_TOOLS)
+WRITE_TOOLS.update(LOCAL_WRITE_TOOLS)
 
 STAC_KEYS = ("stac", "cmr_stac", "stac_catalogo", "stac_estatico")
 
@@ -3096,6 +3121,155 @@ class NetTools:
 
         QDesktopServices.openUrl(QUrl(url))
         return "Pagina abierta en el navegador del usuario. Pidele que descargue el archivo y lo adjunte o te indique la ruta."
+
+
+class _GeorefQgis:
+    """Contexto de georef.plan respaldado por QGIS (se sustituye por uno falso en las pruebas)."""
+
+    def resolve_image(self, ref):
+        ref = str(ref or "").strip()
+        if not ref:
+            raise georef.GeorefError("Indica 'image': la ruta de la imagen o el nombre de una capa raster del proyecto.")
+        if re.match(r"^[a-z][a-z0-9+.-]*://", ref, re.I):
+            raise georef.GeorefError("Solo se admiten archivos locales o capas del proyecto, no URL: descarga la imagen antes (download_file).")
+        if os.path.isfile(ref):
+            lyr = QgsRasterLayer(ref, "tmp")
+            if not lyr.isValid():
+                raise georef.GeorefError("GDAL no pudo abrir %s como imagen raster." % ref)
+            return {"path": os.path.abspath(ref), "width": lyr.width(), "height": lyr.height(), "name": os.path.splitext(os.path.basename(ref))[0]}
+        try:
+            layer = find_layer(ref)
+        except ToolError as exc:
+            raise georef.GeorefError(str(exc) + " (tambien puedes dar la ruta completa de un archivo).")
+        if not isinstance(layer, QgsRasterLayer):
+            raise georef.GeorefError("La capa '%s' no es raster." % ref)
+        src = layer.source().split("|")[0]
+        if not os.path.isfile(src):
+            raise georef.GeorefError("La capa '%s' no viene de un archivo local (%s): guardala como archivo primero." % (ref, src[:80]))
+        return {"path": src, "width": layer.width(), "height": layer.height(), "name": layer.name()}
+
+    def crs(self, text):
+        from qgis.core import Qgis, QgsCoordinateReferenceSystem
+
+        t = str(text).strip()
+        if t.isdigit():
+            t = "EPSG:" + t
+        c = QgsCoordinateReferenceSystem(t)
+        if not c.isValid():
+            raise georef.GeorefError("CRS no valido: %r. Usa por ejemplo EPSG:32619." % text)
+        try:
+            meters = c.mapUnits() == Qgis.DistanceUnit.Meters
+        except AttributeError:
+            from qgis.core import QgsUnitTypes
+
+            meters = c.mapUnits() == QgsUnitTypes.DistanceMeters
+        return {"srs": c.authid() or c.toWkt(), "geographic": bool(c.isGeographic()), "meters": bool(meters)}
+
+    def transform(self, xs, ys, src, dst):
+        from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY
+
+        tr = QgsCoordinateTransform(QgsCoordinateReferenceSystem(src), QgsCoordinateReferenceSystem(dst), QgsProject.instance().transformContext())
+        pts = [tr.transform(QgsPointXY(float(x), float(y))) for x, y in zip(xs, ys)]
+        return [p.x() for p in pts], [p.y() for p in pts]
+
+
+def _georef_tool(self, args):
+    """georreferenciar: ajusta (check) y/o escribe un GeoTIFF nuevo (apply)."""
+    action = (args.get("action") or "check").strip().lower()
+    if action not in ("check", "apply"):
+        raise ToolError("action debe ser check o apply.")
+    resampling = (args.get("resampling") or "bilinear").strip().lower()
+    if resampling not in ("near", "bilinear", "cubic"):
+        raise ToolError("resampling debe ser near, bilinear o cubic.")
+    try:
+        pl = georef.plan(args, self._georef_ctx())
+    except georef.GeorefError as exc:
+        raise ToolError(str(exc))
+    rep, img = pl["report"], pl["image"]
+    out = {"imagen": {"archivo": img["path"], "ancho": img["width"], "alto": img["height"]}, "crs_puntos": pl["fit_srs"], "crs_resultado": pl["target_srs"]}
+    out.update(rep)
+    out["avisos"] = list(pl["notas"]) + list(rep["avisos"])
+    val = rep["validacion_cruzada"]
+    err_px = (val.get("rmse_px") if isinstance(val, dict) else None)
+    if err_px is None:
+        err_px = rep.get("rmse_px")
+    bad = err_px is not None and err_px > 10
+    if action == "check":
+        out["siguiente"] = ("El error es alto: revisa las coordenadas y los pixeles de los puntos con mayor error (o repite con omitir=[...]) antes de aplicar." if bad
+                            else "Si el usuario esta de acuerdo con el error, repite con action='apply' para escribir el GeoTIFF.")
+        return _dump(out, 9000)
+    if bad and not args.get("forzar"):
+        out["siguiente"] = "No escribo el archivo: el error de validacion supera 10 pixeles. Corrige los puntos (o usa forzar=true si el usuario lo pide)."
+        raise ToolError("Ajuste malo; no se escribio nada.\n" + _dump(out, 6000))
+    src = img["path"]
+    dest = args.get("output")
+    if dest:
+        dest = os.path.abspath(str(dest))
+        if not dest.lower().endswith((".tif", ".tiff")):
+            raise ToolError("output debe terminar en .tif")
+        if os.path.exists(dest):
+            raise ToolError("Ya existe %s: no se sobrescribe. Elige otro nombre." % dest)
+        if os.path.normcase(dest) == os.path.normcase(os.path.abspath(src)):
+            raise ToolError("output no puede ser la imagen original.")
+        if not os.path.isdir(os.path.dirname(dest)):
+            raise ToolError("La carpeta de output no existe.")
+        ok, _ = self.confirm("Guardar GeoTIFF georreferenciado", (args.get("reason") or "Georreferenciacion pedida por el agente.") + "\nEl original no se modifica.", dest, False)
+        if not ok:
+            raise ToolError("El usuario rechazo guardar el archivo. No lo reintentes sin preguntar.")
+    else:
+        dest = georef.default_output(src, geodata.data_dir("georef"), os.path.exists)
+    layer_name = args.get("name") or "%s (georreferenciado)" % img["name"]
+    pending, state = self._pending()
+
+    def work(task):
+        from osgeo import gdal
+
+        return georef.write_geotiff(src, dest, gdal, pl["gcps"], pl["method"], pl["model"], pl["fit_srs"], pl["target_srs"], resampling,
+                                    progress=task.setProgress, cancelled=task.isCanceled)
+
+    def finished(exc, value=None):
+        if pending._result is not None:
+            return
+        if exc is not None or not value:
+            try:
+                os.remove(dest)
+            except OSError:
+                pass
+            return pending.complete("No se pudo georreferenciar: " + (str(exc).strip()[:500] if exc is not None else "sin resultado"), True)
+
+        def ok():
+            out["archivo"] = dest
+            out["bytes"] = os.path.getsize(dest)
+            out["resultado"] = value
+            out["original_intacto"] = src
+            layer = QgsRasterLayer(dest, layer_name)
+            if layer.isValid():
+                add_result_layer(layer)
+                out["capa"] = _layer_summary(layer)
+            else:
+                out["capa"] = "El GeoTIFF se creo pero QGIS no pudo abrirlo; usa add_layer con la ruta."
+            out["siguiente"] = "Comprueba visualmente con un mapa base (capture_map) que la imagen cae donde debe."
+            pending.complete(_dump(out, 9000), False)
+
+        self._guard(pending, ok)
+
+    task = QgsTask.fromFunction("Georreferenciando imagen", work, on_finished=finished)
+    state["job"] = task
+    pending.keepalive = (state, task, pl)
+    try:
+        task.progressChanged.connect(pending.relay_progress)
+    except Exception:
+        pass
+    QgsApplication.taskManager().addTask(task)
+    return pending
+
+
+def _georef_ctx(self):
+    return _GeorefQgis()
+
+
+NetTools._tool_georreferenciar = _georef_tool
+NetTools._georef_ctx = _georef_ctx
 
 
 def install(toolbox_cls):
