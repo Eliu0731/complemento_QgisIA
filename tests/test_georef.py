@@ -88,6 +88,8 @@ ra, _, _ = g.evaluate("afin", mk(0, pts=GRID, f=dist), W, H); rp, _, _ = g.evalu
 assert ra["rmse_m"] > 10 and rp["rmse_m"] < 1e-4 and chau == "poly2" and set(rau["comparacion_metodos"]) >= {"helmert", "afin", "poly2"}
 # auto: con datos de similitud pura elige el metodo mas simple; con 2 puntos, similitud; con 3, tambien (afin seria exacto)
 assert g.evaluate("auto", mk(0.4), W, H)[2] == "helmert" and g.evaluate("auto", mk(0)[:2], W, H)[2] == "helmert" and g.evaluate("auto", mk(0)[:3], W, H)[2] == "helmert"
+# datos exactos (sin ruido): empates numericos no empujan a un metodo mas complejo
+for _ in range(5): assert g.evaluate("auto", mk(0.0, pts=PIX + [(500, 2500), (3500, 600)]), W, H)[2] == "helmert"
 # la escala distinta en X e Y la absorbe el afin pero se nota en la similitud
 def aniso(c, r): return 312000 + 2.0 * c, 2020000 - 3.0 * r
 rh, _, _ = g.evaluate("helmert", mk(0, f=aniso), W, H); rf, _, _ = g.evaluate("afin", mk(0, f=aniso), W, H); assert rh["rmse_m"] > 100 and rf["rmse_m"] < 1e-4 and g.evaluate("auto", mk(0, f=aniso), W, H)[2] == "afin"

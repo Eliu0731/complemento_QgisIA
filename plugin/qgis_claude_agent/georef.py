@@ -40,6 +40,7 @@ ALIASES = {
 AUTO_ORDER = ("helmert", "afin", "poly2", "poly3")
 MAX_PIXELS = 400_000_000
 MAX_GCPS = 500
+AUTO_MIN_GAIN_M = 1e-3     # "auto" solo cambia a un metodo mas complejo si mejora la validacion cruzada al menos 1 mm
 
 
 # ============================================================ coordenadas
@@ -391,7 +392,7 @@ def evaluate(method, gcps, width=None, height=None):
             comparacion[m] = {"rmse_m": _rmse(residuals(mod, pix, xy)), "rmse_validacion_m": _rmse(loo)}
             if best is None:
                 best, best_loo = m, _rmse(loo)
-            elif loo is not None and (best_loo is None or _rmse(loo) < 0.75 * best_loo):
+            elif loo is not None and (best_loo is None or (_rmse(loo) < 0.75 * best_loo and best_loo - _rmse(loo) > AUTO_MIN_GAIN_M)):
                 best, best_loo = m, _rmse(loo)
         if best is None:
             raise GeorefError("No se pudo ajustar ningun metodo con esos puntos: revisa que no esten alineados.")
