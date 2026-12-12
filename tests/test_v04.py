@@ -321,6 +321,67 @@ t, e = call("gbif_occurrences", {"country": "DO", "max_records": 300}); d = json
 t, e = call("gbif_occurrences", {}); assert e and "filtro" in t
 print("9f OK gbif_occurrences (paginas, tope, aviso, sin filtros)")
 
+# GeoNames (volcado por pais, sin clave)
+def gn_row(i, name, ascii_, alt, lat, lon, cl, code, adm1, pop=0, dem=""):
+    return "\t".join([str(i), name, ascii_, alt, str(lat), str(lon), cl, code, "DO", "", adm1, "", "", "", str(pop), "", str(dem), "America/Santo_Domingo", "2026-04-16"])
+GN_TXT = "\n".join([
+    gn_row(3512042, "Barahona", "Barahona", "Provincia de Barahona,Baraona", 18.16667, -71.0, "A", "ADM1", "03", 179239, 682),
+    gn_row(3492985, "Santa Cruz de Barahona", "Santa Cruz de Barahona", "Barahona,BRX", 18.20861, -71.10079, "P", "PPLA", "03", 77160, 39),
+    gn_row(3511178, "Ca\u00f1o del Borne Blanco", "Cano del Borne Blanco", "", 18.41667, -71.2, "H", "STM", "03"),
+    gn_row(3493001, "Monter\u00eda (La)", "Monteria (La)", "", 18.3, -70.3, "P", "PPL", "14", 120, 85),
+    gn_row(3493002, "Loma Monter\u00eda", "Loma Monteria", "", 18.35, -70.35, "T", "HLL", "14", 0, 410),
+    "linea corrupta sin tabuladores", gn_row(3493003, "Sin coordenadas", "x", "", "abc", "def", "P", "PPL", "14"),
+]) + "\n"
+def gn_zip(cc="DO", txt=GN_TXT):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z: z.writestr(cc + ".txt", txt); z.writestr("readme.txt", "x")
+    return b.getvalue()
+GN_ADM = "DO.03\tBarahona\tBarahona\t3512042\nDO.14\tPeravia\tPeravia\t3\nUS.CA\tCalifornia\tCalifornia\t5\n"
+rr = geodata.parse_geonames(GN_TXT); assert len(rr) == 5, len(rr)
+assert geodata.parse_geonames_admin1(GN_ADM, "DO") == {"03": "Barahona", "14": "Peravia"} and geodata.fold("Monter\u00eda  A") == "monteria  a"
+assert [r["nombre"] for r in geodata.geonames_search(rr, {"consulta": "barahona"})[0]] == ["Barahona", "Santa Cruz de Barahona"]
+assert [r["nombre"] for r in geodata.geonames_search(rr, {"consulta": "barahona", "exacto": True})[0]] == ["Barahona", "Santa Cruz de Barahona"]    # 'Barahona' es nombre alternativo de la ciudad
+assert geodata.geonames_search(rr, {"consulta": "brx", "exacto": True})[1] == 1 and geodata.geonames_search(rr, {"consulta": "bar", "exacto": True})[1] == 0
+assert geodata.geonames_search(rr, {"clase": "p,t"})[1] == 3 and geodata.geonames_search(rr, {"codigo": "HLL"})[1] == 1 and geodata.geonames_search(rr, {"admin1": "14"})[1] == 2
+assert geodata.geonames_search(rr, {"bbox": [-71.2, 18.1, -71.05, 18.25]})[1] == 1 and geodata.geonames_search(rr, {"poblacion_min": 100000})[1] == 1
+for bad in ({"bbox": [1, 2, 0, 3]}, {"bbox": [1, 2, 3]}):
+    try: geodata.geonames_search(rr, bad); assert False, bad
+    except ValueError: pass
+for bad in ("DOM", "1", "d o", "../x"):
+    try: geodata.geonames_country(bad); assert False, bad
+    except ValueError: pass
+assert geodata.geonames_country(None) == "DO" and geodata.geonames_country("ht") == "HT"
+assert "geonames" in webtools.NET_TOOLS and "geonames" in webtools.DATA_WRITE_TOOLS and "download.geonames.org" in geodata.catalog_hosts(geodata.load_catalog(force=True))
+gdir = os.path.join(geodata.data_dir("geonames"))
+for old in os.listdir(gdir): os.remove(os.path.join(gdir, old))
+FakeNAM.log.clear(); added.clear(); confirms.clear()
+FakeNAM.script = [("DO.zip", (200, [gn_zip()], {"Content-Type": "application/zip"})), ("admin1CodesASCII", (200, [GN_ADM.encode()], {}))]
+t, e = call("geonames", {"consulta": "barahona", "name": "Barahona GN"}); assert not e, t
+d = json.loads(t); assert d["coincidencias_totales"] == 2 and d["puntos_en_capa"] == 2 and d["capa"] == "Barahona GN" and added and "CC BY 4.0" in d["cita"] and "aviso" not in d, d
+assert [u for _, u, _, _ in FakeNAM.log] == ["https://download.geonames.org/export/dump/DO.zip", "https://download.geonames.org/export/dump/admin1CodesASCII.txt"] and not confirms
+gj = json.load(open(d["archivo"], encoding="utf-8")); p = gj["features"][0]["properties"]
+assert gj["features"][0]["geometry"]["coordinates"] == [-71.0, 18.16667] and p["nombre"] == "Barahona" and p["admin1_nombre"] == "Barahona" and p["elevacion_m"] == 682 and p["codigo"] == "ADM1", p
+assert d["primeros"][0]["provincia"] == "Barahona" and d["por_codigo"] == [["ADM1", 1], ["PPLA", 1]], d
+FakeNAM.log.clear(); added.clear()                                     # segunda consulta: copia local, sin red
+t, e = call("geonames", {"consulta": "Monteria"}); assert not e and not FakeNAM.log, (t, FakeNAM.log)
+d = json.loads(t); assert d["coincidencias_totales"] == 2 and {x["nombre"] for x in d["primeros"]} == {"Monter\u00eda (La)", "Loma Monter\u00eda"}, d
+t, e = call("geonames", {"clase": "P", "poblacion_min": 50000}); d = json.loads(t); assert d["coincidencias_totales"] == 1 and d["primeros"][0]["nombre"] == "Santa Cruz de Barahona"
+t, e = call("geonames", {"consulta": "barahona", "limite": 1}); d = json.loads(t); assert d["puntos_en_capa"] == 1 and "Hay mas coincidencias" in d["aviso"]
+t, e = call("geonames", {"consulta": "zzzz"}); assert not e and "no tiene coincidencias" in t and len(added) == 3, t
+t, e = call("geonames", {"pais": "DOM", "consulta": "x"}); assert e and "ISO-2" in t
+t, e = call("geonames", {}); assert e and "filtro" in t
+t, e = call("geonames", {"consulta": "x", "bbox": [1, 2, 0, 3]}); assert e and "bbox" in t and not FakeNAM.log
+FakeNAM.log.clear(); t, e = call("geonames", {"consulta": "barahona", "actualizar": True}); assert not e and len(FakeNAM.log) == 2, FakeNAM.log          # actualizar vuelve a descargar
+FakeNAM.script = [("ZZ.zip", (200, [b"esto no es un zip"], {}))]
+t, e = call("geonames", {"pais": "ZZ", "consulta": "x"}); assert e and "no es valido" in t and not os.path.exists(os.path.join(gdir, "ZZ.zip")), t
+FakeNAM.script = [("HT.zip", (404, [b"no"], {}))]
+t, e = call("geonames", {"pais": "HT", "consulta": "x"}); assert e and "404" in t and not os.path.exists(os.path.join(gdir, "HT.zip")), t
+FakeNAM.script = [("DO.zip", (200, [gn_zip()], {})), ("admin1CodesASCII", (500, [b"error"], {}))]            # sin nombres de provincia: sigue funcionando
+for old in os.listdir(gdir): os.remove(os.path.join(gdir, old))
+t, e = call("geonames", {"consulta": "barahona"}); d = json.loads(t); assert not e and d["primeros"][0]["provincia"] == "03", d
+settings.set_option("read_only", True); t, e = call("geonames", {"consulta": "x"}); assert e and "solo lectura" in t.lower(), t; settings.set_option("read_only", False)
+print("9f2 OK geonames (volcado, nombres de provincia, tildes, filtros, copia local, actualizar, errores, solo lectura)")
+
 # Overpass
 FakeNAM.log.clear(); added.clear()
 FakeNAM.script = [("overpass-api.de", (200, [json.dumps(op).encode()], {}))]

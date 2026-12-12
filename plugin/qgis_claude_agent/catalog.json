@@ -425,6 +425,36 @@
       "how_to": "fetch_url a https://query.wikidata.org/sparql con params {format:'json', query:'SELECT ... WHERE {... wdt:P625 ?coord ...} LIMIT 500'}. Las coordenadas llegan como 'Point(lon lat)'; conviertelas en un CSV y cargalo como puntos (add_layer delimitedtext)."
     },
     {
+      "id": "geonames",
+      "name": "GeoNames (topónimos del mundo)",
+      "category": "Datos globales de referencia",
+      "desc": "Gazetteer mundial con ~12 millones de nombres de lugares (poblados, relieve, hidrografía, sitios, divisiones administrativas), con coordenadas, población y nombres alternativos.",
+      "access": [
+        "download",
+        "api"
+      ],
+      "verified": true,
+      "license": "CC BY 4.0: cita a GeoNames (geonames.org)",
+      "keywords": [
+        "geonames",
+        "toponimos",
+        "topónimos",
+        "nombres de lugares",
+        "gazetteer",
+        "poblados",
+        "localidades",
+        "montes",
+        "nomenclator",
+        "busqueda de lugares",
+        "geocodificar"
+      ],
+      "urls": {
+        "volcados_por_pais": "https://download.geonames.org/export/dump/",
+        "sitio": "https://www.geonames.org/"
+      },
+      "how_to": "Usa la herramienta geonames (volcado por pais, sin clave): consulta, pais (ISO-2, DO por defecto), clase/codigo, admin1, poblacion_min, bbox. Carga una capa de puntos. Los servicios web (api.geonames.org) exigen una cuenta gratuita y activar los servicios; el plugin no los usa. Son puntos aproximados por nombre, no limites ni cartografia oficial."
+    },
+    {
       "id": "openfreemap",
       "name": "OpenFreeMap",
       "category": "Mapas mundiales",

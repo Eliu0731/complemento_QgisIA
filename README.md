@@ -2,7 +2,7 @@
 
 Complemento (plugin) de QGIS que añade un **panel de chat con un agente de IA** que trabaja sobre tu proyecto: inspecciona capas, consulta atributos, calcula estadísticas, ejecuta algoritmos de Processing y código PyQGIS (con confirmación), adjunta imágenes y documentos, y descarga datos de plataformas geográficas abiertas. No usa MCP, ni servidores propios, ni librerías externas: solo la API del proveedor que elijas con tu propia clave.
 
-- **Versión actual:** 0.6.8 (experimental). QGIS ≥ 3.28, compatible con Qt6.
+- **Versión actual:** 0.6.9 (experimental). QGIS ≥ 3.28, compatible con Qt6.
 - **Proveedores:** Anthropic (Claude), Google Gemini, Alibaba Qwen, DeepSeek, OpenAI, Meta (Muse Ember), Groq, OpenRouter, Ollama (local) y cualquier servidor compatible con OpenAI.
 - **Idioma de trabajo:** español (mensajes del agente, documentación y changelogs).
 
@@ -17,7 +17,7 @@ Complemento (plugin) de QGIS que añade un **panel de chat con un agente de IA**
 - Adjuntos: imágenes, PDF, Word/Excel/PowerPoint/ODF, texto y CSV (arrastrar, pegar o botón). Captura del mapa que vuelve al modelo (`capture_map`).
 - Claves cifradas con el gestor de autenticación de QGIS.
 
-### Plataformas de datos (catálogo de 55 fuentes, ver `plugin/qgis_claude_agent/catalog.json`)
+### Plataformas de datos (catálogo de 56 fuentes, ver `plugin/qgis_claude_agent/catalog.json`)
 | Herramienta | Qué hace | Clave/cuenta |
 |---|---|---|
 | `list_data_sources`, `fetch_url`, `inspect_service` | Catálogo, lectura de URL y diagnóstico de WMS/WMTS/WFS/STAC/ArcGIS/OGC API | no |
@@ -25,6 +25,7 @@ Complemento (plugin) de QGIS que añade un **panel de chat con un agente de IA**
 | `add_remote_layer` | XYZ, WMS, WMTS, WFS, ArcGIS, COG, vector tiles | no |
 | `download_file`, `open_in_browser` | Descarga con confirmación y límite de tamaño; abrir un visor en el navegador | no |
 | `gbif_occurrences`, `overpass_query` | Biodiversidad (GBIF) y OSM (Overpass) | no |
+| `geonames` | Topónimos de GeoNames por país (volcado gratuito): poblados, relieve, hidrografía, sitios y divisiones; capa de puntos aproximados | no |
 | `maplark_query` | OSM como API | clave MapLark |
 | `opentopography_dem` | MDE (COP30, NASADEM, SRTM…) por bbox | clave OpenTopography |
 | `gem15` | Elevación **GEM-15** de Google (15 m, DTM/DSM) recortada por bbox desde COG públicos | no |
@@ -72,7 +73,7 @@ Dependencias opcionales: Pillow (animaciones; viene con QGIS en la mayoría de i
 
 ## Estructura del repositorio
 ```
-plugin/qgis_claude_agent/   Código del complemento (v0.6.8)
+plugin/qgis_claude_agent/   Código del complemento (v0.6.9)
   tests/test_animation.py   42 pruebas del módulo de animación (corren fuera de QGIS)
 tests/                      Suite sintética (stubs de QGIS en tests/qgis, PyQt5 requerido)
   bloques/                  Bloques de pruebas que cada parche añadió a test_v04.py
@@ -103,10 +104,10 @@ Sin probar con cuenta, clave o datos reales: `georreferenciar` a través del cha
 ## Documentación
 - [Historial v0.1 – v0.6.0 y decisiones](docs/changelog_historial.md)
 - [v0.6.1 – v0.6.3](docs/changelog_v0.6.1-0.6.3.md) · [GloFAS/EWDS](docs/ewds_v0.6.1.md)
-- [v0.6.4 Catastros](docs/changelog_v0.6.4.md) · [v0.6.5 GEM-15](docs/changelog_v0.6.5.md) · [v0.6.6 Datos dominicanos](docs/changelog_v0.6.6.md) · [v0.6.7 Meta Muse Ember](docs/changelog_v0.6.7.md) · [v0.6.8 Georreferenciar](docs/changelog_v0.6.8.md)
+- [v0.6.4 Catastros](docs/changelog_v0.6.4.md) · [v0.6.5 GEM-15](docs/changelog_v0.6.5.md) · [v0.6.6 Datos dominicanos](docs/changelog_v0.6.6.md) · [v0.6.7 Meta Muse Ember](docs/changelog_v0.6.7.md) · [v0.6.8 Georreferenciar](docs/changelog_v0.6.8.md) · [v0.6.9 GeoNames](docs/changelog_v0.6.9.md)
 - [Guía de desarrollo y parches](docs/DESARROLLO.md)
 
 ## Créditos y citas de datos
-Cita siempre a la fuente que devuelve cada herramienta: ONE (Portal Geoestadístico), Dirección General de Minería, Registro Inmobiliario, SGN, SIUBEN, IDERD/SINI, NGA/USGS (hojas E733), Google (GEM-15, CC-BY-4.0), Open-Meteo (CC BY 4.0) y ERA5/Copernicus, ASF DAAC, OpenTopography, GBIF y OpenStreetMap contributors. Los nombres de marcas pertenecen a sus dueños; este proyecto no está afiliado a ellos.
+Cita siempre a la fuente que devuelve cada herramienta: ONE (Portal Geoestadístico), Dirección General de Minería, Registro Inmobiliario, SGN, SIUBEN, IDERD/SINI, NGA/USGS (hojas E733), Google (GEM-15, CC-BY-4.0), GeoNames (CC BY 4.0), Open-Meteo (CC BY 4.0) y ERA5/Copernicus, ASF DAAC, OpenTopography, GBIF y OpenStreetMap contributors. Los nombres de marcas pertenecen a sus dueños; este proyecto no está afiliado a ellos.
 
 Los campos `author`/`email` de `metadata.txt` son marcadores (`Tu nombre`, `tu@correo.com`): complétalos antes de publicar. El repositorio **no incluye licencia** todavía; elige una (p. ej. MIT o GPL-2.0+, esta última habitual en plugins de QGIS) y añade el archivo `LICENSE`.

@@ -13,6 +13,7 @@ import re
 import tempfile
 import time
 import traceback
+import zipfile
 from collections import Counter
 from urllib.parse import urlencode, urlparse
 
@@ -33,8 +34,8 @@ from .tools import (
     WRITE_TOOLS,
 )
 
-NET_TOOLS = {"ewds_download", "fetch_url", "inspect_service", "search_stac", "download_file", "gbif_occurrences", "overpass_query", "maplark_query", "opentopography_dem", "asf_search", "asf_download", "weather_data", "portal_geoestadistico", "mineria_catastro", "ri_parcelario", "gem15", "topo_rd", "sgn_geologia", "arcgis_hub", "iderd_geoservicios", "weather_models", "add_remote_layer", "open_in_browser"}
-DATA_WRITE_TOOLS = {"ewds_download", "add_remote_layer", "download_file", "gbif_occurrences", "overpass_query", "maplark_query", "opentopography_dem", "asf_search", "asf_download", "weather_data", "portal_geoestadistico", "mineria_catastro", "ri_parcelario", "gem15", "topo_rd", "sgn_geologia", "arcgis_hub", "iderd_geoservicios", "weather_models"}
+NET_TOOLS = {"geonames", "ewds_download", "fetch_url", "inspect_service", "search_stac", "download_file", "gbif_occurrences", "overpass_query", "maplark_query", "opentopography_dem", "asf_search", "asf_download", "weather_data", "portal_geoestadistico", "mineria_catastro", "ri_parcelario", "gem15", "topo_rd", "sgn_geologia", "arcgis_hub", "iderd_geoservicios", "weather_models", "add_remote_layer", "open_in_browser"}
+DATA_WRITE_TOOLS = {"geonames", "ewds_download", "add_remote_layer", "download_file", "gbif_occurrences", "overpass_query", "maplark_query", "opentopography_dem", "asf_search", "asf_download", "weather_data", "portal_geoestadistico", "mineria_catastro", "ri_parcelario", "gem15", "topo_rd", "sgn_geologia", "arcgis_hub", "iderd_geoservicios", "weather_models"}
 LOCAL_WRITE_TOOLS = {"georreferenciar"}      # escriben un archivo nuevo pero no usan la red
 VISION_TOOLS = {"capture_map"}
 FETCH_MAX_BYTES = 5_000_000
@@ -145,6 +146,26 @@ SCHEMAS = [
                 "reason": {"type": "string", "description": "Una frase que explique al usuario para que se descarga"},
             },
             "required": ["url"],
+        },
+    },
+    {
+        "name": "geonames",
+        "description": "Busca topónimos en GeoNames (gazetteer mundial: poblados, montes, rios, islas, escuelas, hospitales, aeropuertos, divisiones administrativas) y los carga como capa de puntos. Usa el volcado gratuito por pais (sin clave): la primera vez descarga <pais>.zip (RD: ~1 MB, ~37 000 nombres) y lo guarda 7 dias. Filtros: consulta (nombre, sin distinguir tildes; busca tambien en nombres alternativos; exacto=true exige el nombre completo), pais (ISO-2, por defecto DO), clase (A division administrativa, H hidrografia, L area, P poblado, R via, S sitio construido, T relieve, U submarino, V vegetacion), codigo (ej. PPL, PPLA, PPLC, ADM1, ADM2, ADM3, MT, HLL, ISL, STM, LK, BAY, AIRP, SCH, HSP, PRK), admin1 (codigo de provincia; la capa trae admin1_nombre), poblacion_min, bbox [oeste,sur,este,norte] y limite (500 por defecto, tope 20000). Devuelve el total de coincidencias y un resumen por codigo. Solo da coordenadas aproximadas de un punto por nombre: NO es cartografia oficial ni sustituye a los limites reales. Cita siempre a GeoNames (CC BY 4.0, geonames.org).",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "consulta": {"type": "string", "description": "Nombre o parte del nombre (sin importar tildes ni mayusculas)"},
+                "pais": {"type": "string", "description": "Codigo ISO-2 del pais (DO, HT, US...). Por defecto DO."},
+                "clase": {"type": "string", "description": "Letras de clase GeoNames, ej. 'P' o 'T,H'"},
+                "codigo": {"type": "string", "description": "Codigos de entidad, ej. 'PPLA,PPLA2' o 'MT'"},
+                "admin1": {"type": "string", "description": "Codigo admin1 GeoNames (en RD, la provincia; ej. '03' = Barahona)"},
+                "poblacion_min": {"type": "integer"},
+                "exacto": {"type": "boolean", "description": "Exige que el nombre (o un nombre alternativo) coincida entero"},
+                "bbox": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+                "limite": {"type": "integer", "description": "Maximo de puntos en la capa (500 por defecto)"},
+                "actualizar": {"type": "boolean", "description": "Vuelve a descargar el volcado aunque haya copia reciente"},
+                "name": {"type": "string", "description": "Nombre de la capa"},
+            },
         },
     },
     {
@@ -934,6 +955,86 @@ class NetTools:
                 add_result_layer(layer)
                 return _layer_summary(layer)
         return "No se pudo abrir el archivo descargado como capa (formato no soportado por tu GDAL); usa run_pyqgis o convierte el archivo."
+
+    # ======================================================== geonames
+    def _geonames_files(self, pending, state, cc, force, ready):
+        """Deja <cc>.zip y admin1CodesASCII.txt en la carpeta de datos (copia de hasta 7 dias) y llama a ready(zip, admin1_txt)."""
+        folder = geodata.data_dir("geonames")
+        max_bytes = settings.max_download_mb() * 1_000_000
+
+        def fresh(path):
+            return not force and os.path.isfile(path) and (time.time() - os.path.getmtime(path)) < geodata.GEONAMES_CACHE_DAYS * 86400
+
+        zip_path, adm_path = os.path.join(folder, cc + ".zip"), os.path.join(folder, "admin1CodesASCII.txt")
+
+        def get_admin():
+            if fresh(adm_path):
+                return ready(zip_path, adm_path)
+            url = geodata.GEONAMES_DUMP + "admin1CodesASCII.txt"
+            job = self._job(url, state, to_file=adm_path, max_bytes=20_000_000)
+            job.progress.connect(pending.relay_progress)
+            job.done.connect(lambda res: self._guard(pending, lambda: ready(zip_path, adm_path if res.ok else None)))   # los nombres de provincia son opcionales
+            job.start()
+
+        if fresh(zip_path):
+            return get_admin()
+        url = geodata.GEONAMES_DUMP + cc + ".zip"
+        self._request(pending, state, url, lambda res: get_admin(), "geonames", max_bytes=max_bytes, to_file=zip_path, timeout_ms=600000)
+
+    def _tool_geonames(self, args):
+        try:
+            cc = geodata.geonames_country(args.get("pais"))
+        except ValueError as exc:
+            raise ToolError(str(exc))
+        if not any(args.get(k) not in (None, "", []) for k in ("consulta", "clase", "codigo", "admin1", "poblacion_min", "bbox")):
+            raise ToolError("Indica al menos un filtro (consulta, clase, codigo, admin1, poblacion_min o bbox): sin filtros se cargaria todo el pais.")
+        try:
+            geodata.geonames_search([], args)       # valida bbox, numeros y limite antes de descargar
+        except (ValueError, TypeError) as exc:
+            raise ToolError(f"Argumentos no validos: {exc}")
+        self._gate(geodata.GEONAMES_DUMP + cc + ".zip")
+        pending, state = self._pending()
+
+        def ready(zip_path, adm_path):
+            try:
+                with zipfile.ZipFile(zip_path) as zf:
+                    info = zf.getinfo(cc + ".txt")
+                    if info.file_size > geodata.GEONAMES_MAX_UNZIPPED:
+                        raise ToolError("El volcado del pais es demasiado grande para leerlo aqui; acota con otro pais o usa download_file.")
+                    text = zf.read(info).decode("utf-8", "replace")
+            except (zipfile.BadZipFile, KeyError, OSError):
+                try:
+                    os.remove(zip_path)
+                except OSError:
+                    pass
+                raise ToolError(f"El archivo de GeoNames para '{cc}' no es valido o ese pais no existe (usa un codigo ISO-2). Se borro la copia local.")
+            records = geodata.parse_geonames(text)
+            admin1 = {}
+            if adm_path and os.path.isfile(adm_path):
+                with open(adm_path, encoding="utf-8", errors="replace") as fh:
+                    admin1 = geodata.parse_geonames_admin1(fh.read(), cc)
+            found, total = geodata.geonames_search(records, args)
+            if not found:
+                return pending.complete(f"GeoNames ({cc}, {len(records)} nombres) no tiene coincidencias para esos filtros. Prueba una parte mas corta del nombre, sin 'exacto' o sin codigo/clase.", False)
+            fd, path = tempfile.mkstemp(prefix="geonames_", suffix=".geojson", dir=geodata.data_dir())
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump({"type": "FeatureCollection", "features": geodata.geonames_features(found, admin1)}, fh)
+            name = args.get("name") or "GeoNames " + cc + (" " + str(args["consulta"]) if args.get("consulta") else "")
+            layer = QgsVectorLayer(path, name, "ogr")
+            out = {"pais": cc, "coincidencias_totales": total, "puntos_en_capa": len(found), "archivo": path}
+            if layer.isValid():
+                add_result_layer(layer)
+                out["capa"] = layer.name()
+            out["por_codigo"] = Counter(r["codigo"] for r in found).most_common(8)
+            out["primeros"] = [{"nombre": r["nombre"], "codigo": r["codigo"], "provincia": admin1.get(r["admin1"], r["admin1"]), "poblacion": r["poblacion"], "lon": round(r["lon"], 5), "lat": round(r["lat"], 5)} for r in found[:6]]
+            if total > len(found):
+                out["aviso"] = "Hay mas coincidencias que las cargadas: sube 'limite' (tope 20000) o acota por clase, codigo, admin1 o bbox."
+            out["volcado_del"] = time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(zip_path))) + " (copia local; actualizar=true para volver a descargar)"
+            out["cita"] = "GeoNames (https://www.geonames.org), licencia CC BY 4.0. Son puntos aproximados por nombre: no sustituyen a la cartografia oficial."
+            pending.complete(_dump(out, 4000), False)
+
+        self._guard(pending, lambda: self._geonames_files(pending, state, cc, bool(args.get("actualizar")), ready))
+        return pending
 
     # =========================================================== gbif
     def _tool_gbif_occurrences(self, args):
