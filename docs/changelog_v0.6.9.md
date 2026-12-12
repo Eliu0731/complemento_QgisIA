@@ -24,4 +24,6 @@ Petición: que el complemento pueda acceder a GeoNames.
 
 ## Verificación
 - `tests/test_v04.py`, apartado 9f2: lectura del volcado (líneas corruptas y coordenadas inválidas descartadas), orden, `exacto`, tildes, filtros (clase, código, provincia, población, bbox), copia local sin red, `actualizar`, aviso por límite, zip inválido (se borra la copia), 404, fallo del archivo de provincias, argumentos no válidos y modo solo lectura.
-- Pendiente: la descarga del volcado real de RD (`DO.zip`, 36 943 filas de 19 columnas) sí se comprobó desde el QGIS del usuario, pero la herramienta `geonames` completa aún no se ha ejecutado dentro de QGIS (estaba cerrado al instalar).
+- Prueba real en el QGIS del usuario (3.44, plugin 0.6.9 instalado desde GitHub): `clase=P, admin1=03` devolvió 171 poblados de la provincia de Barahona (169 PPL, 1 PPLA, 1 PPLA2; Santa Cruz de Barahona, 77 160 hab., primero) y `consulta="Monteria"` (sin tilde) devolvió 4 topónimos «La Montería»/«Monterías». Capas válidas en EPSG:4326; se quitaron después.
+- Nota: GeoNames escribe algunos nombres de provincia en inglés (`Barahona Province`, `Santiago Province`) y otros sin sufijo (`Peravia`): es el contenido de su archivo `admin1CodesASCII.txt`, no un error del plugin.
+- Sin probar: a través del chat con un modelo real, y países distintos de DO.
