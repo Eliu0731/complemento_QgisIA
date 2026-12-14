@@ -33,4 +33,8 @@ Fuentes con nombre propio: `sentinel2`, `landsat`, `sentinel1`, `srtm`, `cop30`,
 ## Límites
 - Las llamadas de Earth Engine no usan el proxy de QGIS.
 - Cada cálculo gasta la cuota de la cuenta del usuario; `exportar` a Drive escribe en su cuenta.
-- Pruebas con un `ee` simulado (`tests/test_ee.py`); la verificación contra Earth Engine real se hace en el QGIS del usuario.
+- Pruebas automáticas con un `ee` simulado (`tests/test_ee.py`).
+- Verificado de verdad en el QGIS 3.44.9 del usuario (proyecto `ee-eliu`, earthengine-api 1.7.57): estado, ids y bandas de los 11 presets, capa NDVI Sentinel-2 sobre Barahona (31 imágenes), estadísticas por polígono, serie mensual, áreas por clase de WorldCover, descarga de GeoTIFF alineada con el mapa base, ejecución de código y la ventana de confirmación de `exportar` (rechazada: no se lanzó ninguna exportación ni se escribió nada en su Drive).
+- Con datos reales se corrigió: con `indice` ya se usa solo esa banda (antes las estadísticas traían las 26 bandas), columnas ordenadas y decimales recortados, logs de las librerías de Google silenciados.
+- La sesión de Earth Engine guardada en 2025 estaba caducada: se reconectó con `autenticar` (el usuario inició sesión en el navegador).
+- El GeoTIFF descargado se abre con estilo gris por defecto; aplicar una rampa de color queda pendiente.
