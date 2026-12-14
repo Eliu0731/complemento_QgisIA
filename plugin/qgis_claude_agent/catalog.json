@@ -792,6 +792,40 @@
       "how_to": "Usa la herramienta earth_engine: empieza con action='estado'; si falta la libreria, 'instalar' (pip, pide permiso); si falta la sesion, 'autenticar' (navegador). Despues: info, capa (teselas en el mapa), estadisticas (por poligono, con 'paso' en serie temporal, areas_por_clase), descargar (GeoTIFF recortado), ejecutar (codigo ee), exportar (Drive/Assets) y tareas. Ids de datos: catalogo_stac (fetch_url). Los calculos gastan la cuota del usuario."
     },
     {
+      "id": "iearth_datahub",
+      "name": "iEarth DataHub (Laboratorio Peng Cheng): GAIA y cubos de datos",
+      "category": "Datos globales de referencia",
+      "desc": "Plataforma del Laboratorio Peng Cheng (Shenzhen, grupo de Peng Gong). Dato id=13: GAIA, superficie artificial impermeable global anual 1985-2025 a 30 m en mosaicos de 5x5 grados. Indice publico; la descarga exige iniciar sesion.",
+      "access": [
+        "api",
+        "download"
+      ],
+      "verified": true,
+      "license": "Segun cada dato (ficha en la plataforma); GAIA: cita Gong et al. (2020)",
+      "keywords": [
+        "gaia",
+        "impermeable",
+        "superficie construida",
+        "urbano",
+        "expansion urbana",
+        "iearth",
+        "peng cheng",
+        "starcloud",
+        "1985",
+        "2025"
+      ],
+      "urls": {
+        "api": "https://data-starcloud.pcl.ac.cn/aiforearth/api",
+        "sitio": "https://data-starcloud.pcl.ac.cn/iearthdata",
+        "gaia": "https://data-starcloud.pcl.ac.cn/iearthdata/map?id=13&r_id=13"
+      },
+      "auth": {
+        "tipo": "sesion de usuario en la plataforma (solo para descargar)",
+        "nota": "El plugin no la usa ni la pide: el usuario descarga los .tif con su cuenta y el plugin los carga."
+      },
+      "how_to": "Herramienta iearth: catalogo -> buscar (mosaicos de la region y anios, lista de archivos) -> el usuario descarga con su cuenta -> cargar (mosaica, recorta y abre en QGIS). Para GAIA 1985-2018 tambien: Earth Engine asset Tsinghua/FROM-GLC/GAIA/v10 (CC BY 4.0)."
+    },
+    {
       "id": "esri_landcover",
       "name": "Cobertura del suelo Esri / Impact Observatory (10 m)",
       "category": "Naturaleza y medio ambiente",

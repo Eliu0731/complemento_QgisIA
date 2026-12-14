@@ -116,9 +116,11 @@ class EeTools:
     """Manejadores de la herramienta earth_engine (se copian a ToolBox junto a los de NetTools)."""
 
     # ------------------------------------------------------------ nucleo
-    def _ee_run(self, title, work, done):
-        """Ejecuta work(task) en segundo plano; done(pending, valor) se llama en el hilo principal."""
-        pending, state = self._pending()
+    def _ee_run(self, title, work, done, pending=None, state=None):
+        """Ejecuta work(task) en segundo plano; done(pending, valor) se llama en el hilo principal.
+        Con pending/state se reutiliza un PendingTool que ya tiene la herramienta que llama."""
+        if pending is None:
+            pending, state = self._pending()
 
         def finished(exc, value=None):
             if pending._result is not None:

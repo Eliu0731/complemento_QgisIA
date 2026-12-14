@@ -4,6 +4,8 @@ Panel de chat con un agente de IA que trabaja sobre tu proyecto QGIS. Sin MCP, s
 Proveedores: Anthropic (Claude), Google Gemini, Alibaba Qwen, DeepSeek, OpenAI, Meta (Muse Ember), Groq, OpenRouter, Ollama (local) y cualquier servidor compatible con OpenAI.
 
 
+> **0.7.1** - `iearth`: acceso a iEarth DataHub (Laboratorio Peng Cheng), empezando por **GAIA** (superficie construida anual 1985-2025, id=13). Busca los mosaicos de 5x5° de tu zona y años (índice público), te da la lista para bajarlos con tu cuenta de iEarth (la descarga exige iniciar sesión; el plugin no la automatiza ni la ve) y luego mosaica, recorta y abre los .tif en QGIS.
+>
 > **0.7.0** - Google Earth Engine (14-dic-2026): nueva herramienta `earth_engine` para ver imágenes e índices (NDVI…) como capa, sacar estadísticas y series temporales por polígono, descargar recortes en GeoTIFF, ejecutar código de `ee` y exportar a Drive/Assets. La librería oficial se instala sola (con permiso) en una carpeta del plugin; tu sesión de Google la gestiona la propia librería y el plugin nunca la lee.
 >
 > **0.6.10** - DeepSeek V4.1 Flash **1214** (14-dic-2026): el id `deepseek-flash` ya sirve el modelo nuevo, sin cambiar nada. El panel lo explica, y el id antiguo `deepseek-v4-flash` (que DeepSeek redirige a ese modelo) ya cuenta como modelo con visión.
