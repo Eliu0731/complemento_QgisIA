@@ -30,6 +30,11 @@ PROVIDERS = {
         "base_url": "https://api.deepseek.com",
         "models": ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro", "deepseek-chat"],
         "key_url": "https://platform.deepseek.com/api_keys",
+        "note": (
+            "El id deepseek-flash siempre sirve la ultima version de V4.1 Flash (desde el 14-dic-2026, DeepSeek-V4.1-Flash-1214: "
+            "1 M de contexto, imagenes y llamadas a herramientas en paralelo). DeepSeek no publica un id con la fecha: no hace falta cambiar nada al actualizar. "
+            "Los ids antiguos deepseek-v4-flash y deepseek-v4-flash-vision-exp se redirigen a ese mismo modelo."
+        ),
         "env": "DEEPSEEK_API_KEY",
         "needs_key": True,
         "stream_usage": True,

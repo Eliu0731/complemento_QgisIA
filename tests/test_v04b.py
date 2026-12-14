@@ -21,7 +21,7 @@ def png(path, w=300, h=200, color="#336699"):
 # ---------- 1. capacidades de vision
 assert capabilities.supports_vision("anthropic", "claude-sonnet-5-5") and capabilities.supports_vision("gemini", "gemini-3.5-flash")
 assert capabilities.supports_vision("qwen", "qwen3-vl-plus") and not capabilities.supports_vision("qwen", "qwen3.8-max")
-assert capabilities.supports_vision("deepseek", "deepseek-flash") and not capabilities.supports_vision("deepseek", "deepseek-v4-flash") and not capabilities.supports_vision("deepseek", "deepseek-chat") and capabilities.supports_vision("deepseek", "deepseek-v4-flash", True)
+assert capabilities.supports_vision("deepseek", "deepseek-flash") and capabilities.supports_vision("deepseek", "deepseek-v4-flash") and not capabilities.supports_vision("deepseek", "deepseek-v4-pro") and not capabilities.supports_vision("deepseek", "deepseek-chat") and capabilities.supports_vision("deepseek", "deepseek-v4-pro", True)
 assert not capabilities.supports_vision("anthropic", "claude-sonnet-5-5", False) and capabilities.supports_native_pdf("anthropic") and not capabilities.supports_native_pdf("openai")
 assert capabilities.supports_vision("meta", "muse-ember-1.1") and capabilities.supports_vision("openrouter", "meta/muse-ember") and not capabilities.supports_native_pdf("meta")
 print("1 OK vision/PDF nativo (heuristica + forzado)")
@@ -141,7 +141,7 @@ settings.QgsSettings._d.clear(); settings._session_keys.clear()
 dock.LoginDialog.exec = lambda self: 0
 settings.set_api_key("deepseek", "k", False); settings.set_api_key("anthropic", "k", False)
 d_ = dock.ClaudeDock(MagicMock()); d_.show(); app.processEvents()
-d_.provider.setCurrentIndex(d_.provider.findData("deepseek")); d_.model.setCurrentText("deepseek-v4-flash"); app.processEvents()
+d_.provider.setCurrentIndex(d_.provider.findData("deepseek")); d_.model.setCurrentText("deepseek-v4-pro"); app.processEvents()
 mime = QMimeData(); mime.setUrls([QUrl.fromLocalFile(P("grande.png")), QUrl.fromLocalFile(P("m.csv")), QUrl.fromLocalFile(P("no_existe.txt"))])
 d_.input.insertFromMimeData(mime); app.processEvents()
 assert [x.name for x in d_.attachments] == ["grande.png", "m.csv"] and d_.chips_box.isVisible() and "no_existe" in d_.view.toPlainText()
@@ -153,7 +153,7 @@ d_.settings_btn.click if False else None
 d_.input.setPlainText("describe"); d_._send(); assert sentc == [] and "no parece admitir imagenes" in d_.view.toPlainText() and len(d_.attachments) == 3 and d_.input.toPlainText() == "describe"
 # forzar vision en ajustes -> permite enviar
 dlg = dialogs.SettingsDialog("deepseek", d_); dlg.vision.setCurrentIndex(dlg.vision.findData(True)); dlg.max_dl.setValue(120); dlg.hosts.setPlainText("datos.gob.do, otro.org"); dlg.keep_imgs.setValue(2); dlg.net_enabled.setChecked(True); dlg._save()
-assert settings.vision_override("deepseek", "deepseek-v4-flash") is True and settings.max_download_mb() == 120 and settings.get_allowed_hosts() == ["datos.gob.do", "otro.org"] and settings.keep_image_turns() == 2
+assert settings.vision_override("deepseek", "deepseek-v4-pro") is True and settings.max_download_mb() == 120 and settings.get_allowed_hosts() == ["datos.gob.do", "otro.org"] and settings.keep_image_turns() == 2
 d_._send(); assert len(sentc) == 1 and sentc[0][0] == "describe" and len(sentc[0][1]) == 3 and d_.attachments == [] and not d_.chips_box.isVisible()
 assert "grande.png" in d_.view.toPlainText()
 # quitar adjunto con un clic; limite de adjuntos; solo adjuntos sin texto

@@ -15,10 +15,11 @@ _VISION_PATTERNS = {
     "meta": r"muse",
     "openrouter": r"(vision|vl|gpt-4o|gpt-4\.1|gpt-5|claude|gemini|llama-4|pixtral|gemma-3|qwen.*vl|grok-4|muse)",
     "ollama": r"(llava|vision|\bvl\b|-vl|vl:|gemma3|minicpm-v|bakllava|moondream|llama4|qwen2\.5vl|qwen3-vl)",
-    # DeepSeek: desde V4.1 Flash (sep. 2026) el id "deepseek-flash" acepta imagenes; los ids
-    # antiguos "deepseek-v4-flash"/"deepseek-v4-pro"/"deepseek-chat" se tratan como solo texto
-    # (el usuario puede forzarlo en Ajustes si su cuenta los enruta al modelo nuevo).
-    "deepseek": r"(deepseek-flash|v4\.1|vision)",
+    # DeepSeek: desde V4.1 Flash (sep. 2026) el id "deepseek-flash" acepta imagenes (hoy sirve
+    # V4.1-Flash-1214). Los ids antiguos "deepseek-v4-flash" y "...-vision-exp" estan retirados y
+    # DeepSeek los redirige al mismo modelo, asi que tambien cuentan. "deepseek-v4-pro" y
+    # "deepseek-chat" se tratan como solo texto (se puede forzar en Ajustes).
+    "deepseek": r"(deepseek-flash|v4-flash|v4\.1|vision)",
     "custom": r"$^",
 }
 

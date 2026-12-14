@@ -564,7 +564,7 @@ assert not (webtools.NET_TOOLS & {s["name"] for s in tb.schemas()}) and call("fe
 settings.set_option("network_tools", True); settings.set_option("read_only", True)
 names = {s["name"] for s in tb.schemas()}; assert "list_data_sources" in names and "fetch_url" in names and not (webtools.DATA_WRITE_TOOLS & names)
 settings.set_option("read_only", False)
-settings.set_provider("deepseek"); settings.set_model("deepseek", "deepseek-v4-flash"); assert "capture_map" not in {s["name"] for s in tb.schemas()} and call("capture_map", {})[1]
+settings.set_provider("deepseek"); settings.set_model("deepseek", "deepseek-v4-pro"); assert "capture_map" not in {s["name"] for s in tb.schemas()} and call("capture_map", {})[1]
 settings.set_provider("anthropic"); assert "capture_map" in {s["name"] for s in tb.schemas()}
 settings.set_provider("deepseek"); settings.set_vision_override("deepseek", settings.get_model("deepseek"), True); assert "capture_map" in {s["name"] for s in tb.schemas()}
 settings.set_vision_override("deepseek", settings.get_model("deepseek"), None); settings.set_model("deepseek", "deepseek-flash"); settings.set_provider("anthropic")

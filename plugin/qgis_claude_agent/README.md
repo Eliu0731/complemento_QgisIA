@@ -4,6 +4,8 @@ Panel de chat con un agente de IA que trabaja sobre tu proyecto QGIS. Sin MCP, s
 Proveedores: Anthropic (Claude), Google Gemini, Alibaba Qwen, DeepSeek, OpenAI, Meta (Muse Ember), Groq, OpenRouter, Ollama (local) y cualquier servidor compatible con OpenAI.
 
 
+> **0.6.10** - DeepSeek V4.1 Flash **1214** (14-dic-2026): el id `deepseek-flash` ya sirve el modelo nuevo, sin cambiar nada. El panel lo explica, y el id antiguo `deepseek-v4-flash` (que DeepSeek redirige a ese modelo) ya cuenta como modelo con visión.
+
 > **0.6.9** - Nueva herramienta **geonames**: busca topónimos (poblados, montes, ríos, islas, escuelas, hospitales, divisiones) en GeoNames con el volcado gratuito por país, sin clave, y los carga como capa de puntos; filtros por nombre (sin tildes), clase, código, provincia, población y bbox.
 
 > **0.6.8** - Nueva herramienta **georreferenciar**: pasas un mapa escaneado o una foto aerea sin coordenadas y los puntos de control (pixel -> coordenada, que das tu); ajusta similitud, afin, polinomial de 2.o/3.er orden o spline, te muestra el error por punto, el RMSE (en metros y pixeles) y una validacion cruzada que delata los puntos mal puestos, y solo con tu visto bueno escribe un GeoTIFF nuevo (el original no se toca). Dos pasos: `check` (no escribe) y `apply`.
