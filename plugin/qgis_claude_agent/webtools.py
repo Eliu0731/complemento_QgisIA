@@ -522,6 +522,11 @@ SCHEMAS = [
     },
 ]
 
+from . import eetools  # noqa: E402  (Google Earth Engine, v0.7.0)
+
+SCHEMAS.append(eetools.SCHEMA)
+NET_TOOLS.add(eetools.EE_TOOL)
+DATA_WRITE_TOOLS.add(eetools.EE_TOOL)
 TOOL_SCHEMAS.extend(SCHEMAS)
 WRITE_TOOLS.update(DATA_WRITE_TOOLS)
 WRITE_TOOLS.update(LOCAL_WRITE_TOOLS)
@@ -3371,6 +3376,7 @@ def _georef_ctx(self):
 
 NetTools._tool_georreferenciar = _georef_tool
 NetTools._georef_ctx = _georef_ctx
+eetools.register_methods(NetTools)
 
 
 def install(toolbox_cls):

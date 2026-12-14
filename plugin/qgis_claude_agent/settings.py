@@ -254,6 +254,15 @@ def network_tools_enabled():
     return _bool("network_tools", True)
 
 
+def ee_project():
+    """Id del proyecto de Google Cloud para Earth Engine (no es un secreto)."""
+    return str(_s().value(PREFIX + "ee_project", "", type=str)).strip()
+
+
+def set_ee_project(value):
+    _s().setValue(PREFIX + "ee_project", str(value or "").strip())
+
+
 def max_download_mb():
     return int(_s().value(PREFIX + "max_download_mb", 300, type=int))
 

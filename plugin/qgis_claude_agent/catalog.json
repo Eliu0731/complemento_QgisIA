@@ -757,6 +757,41 @@
       "how_to": "Usa gbif_occurrences (pagina de 300 en 300 y crea la capa de puntos). Para obtener el taxon_key de un nombre: fetch_url a /v1/species/match?name=<nombre>. La busqueda tiene un limite de profundidad (~100 000 registros); para descargas masivas GBIF exige una descarga con cuenta."
     },
     {
+      "id": "earth_engine",
+      "name": "Google Earth Engine",
+      "category": "Datos globales de referencia",
+      "desc": "Plataforma de Google para analizar imagenes satelitales y datos geoespaciales (Sentinel, Landsat, MODIS, relieve, cobertura, clima) con calculo en la nube.",
+      "access": [
+        "api"
+      ],
+      "verified": true,
+      "license": "Segun cada dato (catalogo de Earth Engine); el uso requiere una cuenta y un proyecto de Google Cloud registrado",
+      "keywords": [
+        "earth engine",
+        "gee",
+        "google earth engine",
+        "ndvi",
+        "sentinel",
+        "landsat",
+        "series de tiempo",
+        "teselas",
+        "reduceRegion",
+        "cobertura",
+        "satelite"
+      ],
+      "urls": {
+        "api": "https://earthengine.googleapis.com",
+        "catalogo_stac": "https://earthengine-stac.storage.googleapis.com/catalog/catalog.json",
+        "datasets": "https://developers.google.com/earth-engine/datasets",
+        "registro": "https://code.earthengine.google.com/register"
+      },
+      "auth": {
+        "tipo": "sesion de Earth Engine (la crea el usuario en el navegador con action='autenticar')",
+        "nota": "El plugin no guarda ni pide tokens: la libreria earthengine-api usa ~/.config/earthengine/credentials."
+      },
+      "how_to": "Usa la herramienta earth_engine: empieza con action='estado'; si falta la libreria, 'instalar' (pip, pide permiso); si falta la sesion, 'autenticar' (navegador). Despues: info, capa (teselas en el mapa), estadisticas (por poligono, con 'paso' en serie temporal, areas_por_clase), descargar (GeoTIFF recortado), ejecutar (codigo ee), exportar (Drive/Assets) y tareas. Ids de datos: catalogo_stac (fetch_url). Los calculos gastan la cuota del usuario."
+    },
+    {
       "id": "esri_landcover",
       "name": "Cobertura del suelo Esri / Impact Observatory (10 m)",
       "category": "Naturaleza y medio ambiente",
