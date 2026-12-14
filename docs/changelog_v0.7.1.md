@@ -26,4 +26,5 @@ Flujo: `buscar` → el usuario descarga con su cuenta de iEarth a la carpeta ind
 - Para **GAIA 1985-2018** hay una vía sin descargas: Earth Engine, asset `Tsinghua/FROM-GLC/GAIA/v10` (CC BY 4.0) con la herramienta `earth_engine`. 2019-2025 solo está en iEarth.
 - Otros ids de iEarth deberían funcionar si comparten la estructura (catálogo → tabla → polígono), pero solo se verificó el 13.
 - iEarth publicó un aviso de mantenimiento en septiembre; si el servicio no responde, `iearth` devuelve el error del servidor.
-- Pruebas: `tests/test_iearth.py` (red y GDAL simulados). La prueba real en QGIS se hizo con consultas reales a la API pública; la carga de mosaicos reales no se pudo probar porque exige descarga con cuenta.
+- Pruebas automáticas: `tests/test_iearth.py` (red y GDAL simulados).
+- Verificado en el QGIS 3.44.9 del usuario: `catalogo` y `buscar` contra la API real de iEarth (Barahona, 2000 y 2024: 1 mosaico por año, `GAIA_<año>_-75_20.tif`, ~4,3-4,5 MB); `cargar` con GeoTIFF sintéticos con el mismo nombre y cuadrícula que GAIA (recorte a 60x60 px correcto, mosaico de dos teselas contiguas correcto). Los mosaicos reales no se pudieron abrir porque la descarga exige sesión: el rango y significado de los valores de GAIA se confirma con el primer archivo real.
