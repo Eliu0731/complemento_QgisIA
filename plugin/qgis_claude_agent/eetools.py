@@ -287,6 +287,8 @@ class EeTools:
 
     def _ee_autenticar(self, args):
         project = _project()
+        if project and not settings.ee_project():
+            settings.set_ee_project(project)  # ee.Authenticate reescribe las credenciales sin la clave 'project'
         ok, _ = self.confirm(
             "Iniciar sesion en Earth Engine",
             (args.get("description") or "Earth Engine necesita que inicies sesion con tu cuenta de Google.") + "\nSe abrira tu navegador: inicia sesion y acepta los permisos alli. El plugin no ve tu contrasena ni tu token: la libreria los guarda en ~/.config/earthengine/credentials. QGIS puede quedar ocupado hasta que termines.",

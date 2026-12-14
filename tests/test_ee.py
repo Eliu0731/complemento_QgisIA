@@ -138,6 +138,9 @@ LOG.clear(); SCRIPT.update({"size": 7})
 img, meta, pre = eeng.build_image(ee, {"fuente": "sentinel2", "fechas": ["2025-01-01", "2025-03-31"], "nubes_max": 30, "indice": "ndvi"}, bbox_reg)
 log = "\n".join(LOG); assert "ImageCollection('COPERNICUS/S2_SR_HARMONIZED')" in log and "filterDate('2025-01-01', '2025-04-01')" in log and "filterBounds(<Rec>)" in log and "lte('CLOUDY_PIXEL_PERCENTAGE', 30.0)" in log, log
 assert "normalizedDifference(['B8', 'B4'])" in log and "rename('ndvi')" in log and "median()" in log and "neq(8)" in log and "multiply(0.0001)" in log and meta["n_imagenes"] == 7 and meta["indice"] == "ndvi" and meta["reductor"] == "median", log
+assert "select(['ndvi'])" in log, log
+LOG.clear(); eeng.build_image(ee, {"fuente": "sentinel2", "indice": "ndvi", "bandas": ["ndvi", "B8"]}, bbox_reg); assert "select(['ndvi', 'B8'])" in "\n".join(LOG)
+assert eeng.tidy_row({"z": 1.123456789, "inicio": "a", "b": 2, "fin": "c"}, ("inicio", "fin")) == {"inicio": "a", "fin": "c", "b": 2, "z": 1.123457} and list(eeng.tidy_row({"z": 1, "inicio": "a", "b": 2, "fin": "c"}, ("inicio", "fin"))) == ["inicio", "fin", "b", "z"]
 LOG.clear(); eeng.build_image(ee, {"fuente": "sentinel2", "mascara_nubes": False}, None); assert "neq(8)" not in "\n".join(LOG) and "filterBounds" not in "\n".join(LOG) and "filterDate" not in "\n".join(LOG)
 LOG.clear(); eeng.build_image(ee, {"fuente": "landsat", "fechas": "2025-05-01", "indice": "mndwi", "reductor": "mean", "nubes_max": 10}, bbox_reg); log = "\n".join(LOG)
 assert "ImageCollection('LANDSAT/LC08/C02/T1_L2')" in log and "merge(<Rec>)" in log and "bitwiseAnd(30)" in log and "lte('CLOUD_COVER', 10.0)" in log and "normalizedDifference(['SR_B3', 'SR_B6'])" in log and "mean()" in log and "multiply(2.75e-05)" in log
@@ -167,6 +170,7 @@ raises(eeng.zonal, "banda categorica", ee, img, capa_reg, {"asset": "X/Y", "area
 # serie
 SCRIPT["FeatureCollection"] = {"features": [{"properties": {"inicio": "2025-02-01", "fin": "2025-03-01", "n_imagenes": 4, "ndvi": 0.5}}, {"properties": {"inicio": "2025-01-01", "fin": "2025-02-01", "n_imagenes": 3, "ndvi": 0.4}}, {"properties": {"inicio": "2025-03-01", "fin": "2025-04-01", "n_imagenes": 0}}]}
 rows, keys, bands, sc, meta = eeng.series(ee, {"fuente": "sentinel2", "fechas": ["2025-01-01", "2025-03-31"], "paso": "mes", "indice": "ndvi", "estadisticos": ["mean"]}, S2, bbox_reg)
+assert list(rows[0])[:3] == ["inicio", "fin", "n_imagenes"]
 assert [r["inicio"] for r in rows] == ["2025-01-01", "2025-02-01", "2025-03-01"] and bands == ["ndvi"] and rows[0]["ndvi"] == 0.4 and "ndvi" not in rows[2] and meta["n_imagenes"] == 7
 raises(eeng.series, "necesita una coleccion", ee, {"fuente": "srtm", "fechas": ["2025-01-01", "2025-02-01"]}, eeng.PRESETS["srtm"], bbox_reg); raises(eeng.series, "bandas", ee, {"asset": "MI/COLECCION", "fechas": ["2025-01-01", "2025-02-01"], "escala": 30}, eeng.resolve_source({"asset": "MI/COLECCION"}), bbox_reg)
 # descarga y exportacion

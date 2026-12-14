@@ -170,8 +170,17 @@ def resolve_project(option=""):
 _INIT = {"project": None}
 
 
+def quiet_logs():
+    """Silencia los logs de depuracion de las librerias de Google (en Windows/QGIS no hay stderr y ensucian la consola)."""
+    import logging
+
+    for name in ("googleapiclient", "urllib3", "google", "google_auth_httplib2", "httplib2", "ee"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
 def ensure_init(project, force=False):
     ee = import_ee()
+    quiet_logs()
     if not force and _INIT["project"] is not None and _INIT["project"] == (project or ""):
         return ee
     try:
@@ -618,6 +627,9 @@ def build_image(ee, args, region, check=True):
     if args.get("bandas"):
         bands = args["bandas"] if isinstance(args["bandas"], list) else [b.strip() for b in str(args["bandas"]).split(",") if b.strip()]
         img = img.select(bands)
+    elif meta.get("indice") or args.get("diferencia_normalizada"):
+        # con un indice se trabaja solo con esa banda (si no, las estadisticas y las descargas traen todas las bandas)
+        img = img.select([meta.get("indice") or "nd"])
     return img, meta, preset
 
 
@@ -649,6 +661,18 @@ def tile_url(ee, image, vis):
     if not url:
         raise EeError("Earth Engine no devolvio la URL de teselas.")
     return url
+
+
+def tidy_row(props, first=()):
+    """Fila ordenada (primero las columnas indicadas) y con los decimales recortados."""
+    out = {}
+    for k in first:
+        if k in props:
+            out[k] = props[k]
+    for k in sorted(props):
+        if k not in out:
+            out[k] = props[k]
+    return {k: (round(v, 6) if isinstance(v, float) else v) for k, v in out.items()}
 
 
 def make_reducer(ee, names):
@@ -711,7 +735,8 @@ def zonal(ee, image, region, args, preset):
                 rows.append(row)
         return rows, ["clase", "area_ha"], scale
     res = image.reduceRegions(collection=fc, reducer=reducer, scale=scale, tileScale=tile).getInfo()
-    rows = [dict(f.get("properties") or {}) for f in (res or {}).get("features", [])]
+    first = tuple(((region.get("features") or [{}])[0].get("props") or {}))
+    rows = [tidy_row(f.get("properties") or {}, first) for f in (res or {}).get("features", [])]
     return rows, keys, scale
 
 
@@ -744,7 +769,7 @@ def series(ee, args, preset, region):
         return ee.Feature(None, val).set({"inicio": p.get("inicio"), "fin": p.get("fin"), "n_imagenes": sub.size()})
 
     res = ee.FeatureCollection(periods.map(per)).getInfo()
-    rows = [dict(f.get("properties") or {}) for f in (res or {}).get("features", [])]
+    rows = [tidy_row(f.get("properties") or {}, ("inicio", "fin", "n_imagenes")) for f in (res or {}).get("features", [])]
     rows.sort(key=lambda r: r.get("inicio") or "")
     return rows, keys, bands, scale, meta
 
