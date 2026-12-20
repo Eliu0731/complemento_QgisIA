@@ -426,9 +426,9 @@
     },
     {
       "id": "geonames",
-      "name": "GeoNames (topónimos del mundo)",
+      "name": "GeoNames (top\u00f3nimos del mundo)",
       "category": "Datos globales de referencia",
-      "desc": "Gazetteer mundial con ~12 millones de nombres de lugares (poblados, relieve, hidrografía, sitios, divisiones administrativas), con coordenadas, población y nombres alternativos.",
+      "desc": "Gazetteer mundial con ~12 millones de nombres de lugares (poblados, relieve, hidrograf\u00eda, sitios, divisiones administrativas), con coordenadas, poblaci\u00f3n y nombres alternativos.",
       "access": [
         "download",
         "api"
@@ -438,7 +438,7 @@
       "keywords": [
         "geonames",
         "toponimos",
-        "topónimos",
+        "top\u00f3nimos",
         "nombres de lugares",
         "gazetteer",
         "poblados",
@@ -824,6 +824,45 @@
         "nota": "El plugin no la usa ni la pide: el usuario descarga los .tif con su cuenta y el plugin los carga."
       },
       "how_to": "Herramienta iearth: catalogo -> buscar (mosaicos de la region y anios, lista de archivos) -> el usuario descarga con su cuenta -> cargar (mosaica, recorta y abre en QGIS). Para GAIA 1985-2018 tambien: Earth Engine asset Tsinghua/FROM-GLC/GAIA/v10 (CC BY 4.0)."
+    },
+    {
+      "id": "datagua_rd",
+      "name": "DATAGUA: estaciones hidrometricas, curvas IDF y caudales de la Republica Dominicana",
+      "category": "Por pais",
+      "desc": "Plataformas de DATAGUA (Gabriel Barinas): mapa de estaciones de medicion historicas (lluvia, caudal, temperatura, evaporacion) del INDRHI y la ONAMET con regiones hidrograficas, mapa de estaciones con curvas IDF (IICA 1982, Reglamento Tecnico del INAPA 2018), tablero Caudagua (caudales mensuales del INDRHI) y app de maximas diarias.",
+      "access": [
+        "download",
+        "portal"
+      ],
+      "verified": true,
+      "license": "Sin licencia publicada en la pagina; cita a DATAGUA y a la fuente original (INDRHI, ONAMET, IICA/INAPA)",
+      "keywords": [
+        "datagua",
+        "hidrologia",
+        "estaciones",
+        "pluviometricas",
+        "caudal",
+        "caudales",
+        "indrhi",
+        "onamet",
+        "curvas idf",
+        "idf",
+        "intensidad duracion frecuencia",
+        "precipitacion maxima",
+        "inapa",
+        "republica dominicana"
+      ],
+      "urls": {
+        "plataformas": "https://www.datagua.com/plataformas",
+        "portal": "https://www.datagua.com/plataformas",
+        "caudagua": "https://www.datagua.com/plataformas/caudagua",
+        "maximas_diarias": "https://maximasdiarias.streamlit.app/"
+      },
+      "mapas_mymaps": {
+        "estaciones": "1LqSKTJWq9EOGVUbxjeLzHIO_u_j0gBai",
+        "curvas_idf": "1BbYPy2jvr6w0ZArBGHtio_xqkTlWtM-i"
+      },
+      "how_to": "Herramienta datagua: plataformas (sin red) -> descargar capa='estaciones' o 'curvas_idf' (KML publico de Google My Maps convertido a capas). Caudagua y Maximas Diarias son aplicaciones web sin API: open_in_browser."
     },
     {
       "id": "esri_landcover",

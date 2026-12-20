@@ -526,10 +526,13 @@ from . import eetools  # noqa: E402  (Google Earth Engine, v0.7.0)
 
 from . import iearthtools  # noqa: E402  (iEarth DataHub, v0.7.1)
 
+from . import datagua  # noqa: E402  (DATAGUA, v0.7.2)
+
 SCHEMAS.append(eetools.SCHEMA)
 SCHEMAS.append(iearthtools.SCHEMA)
-NET_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL})
-DATA_WRITE_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL})
+SCHEMAS.append(datagua.SCHEMA)
+NET_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL})
+DATA_WRITE_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL})
 TOOL_SCHEMAS.extend(SCHEMAS)
 WRITE_TOOLS.update(DATA_WRITE_TOOLS)
 WRITE_TOOLS.update(LOCAL_WRITE_TOOLS)
@@ -3381,6 +3384,7 @@ NetTools._tool_georreferenciar = _georef_tool
 NetTools._georef_ctx = _georef_ctx
 eetools.register_methods(NetTools)
 iearthtools.register_methods(NetTools)
+datagua.register_methods(NetTools)
 
 
 def install(toolbox_cls):
