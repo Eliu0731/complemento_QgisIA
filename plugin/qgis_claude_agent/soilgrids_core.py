@@ -378,6 +378,12 @@ def make_texture(raw_paths, dest):
     return cls, counts, (gt, proj)
 
 
+def k_class_colors(n):
+    """Colores {codigo: RGB} de n clases de K (de rojo = lenta a azul = rapida)."""
+    ramp = [(215, 48, 39), (252, 141, 89), (254, 224, 144), (224, 243, 248), (145, 191, 219), (69, 117, 180)]
+    return {i: ramp[min(len(ramp) - 1, round((i - 1) * (len(ramp) - 1) / max(1, n - 1)))] for i in range(1, n + 1)}
+
+
 def make_k(cls, kmap, ranges, gt, proj, dest_k, dest_class):
     """Raster de K (cm/h, Float32) por clase de textura; con ranges, ademas raster de rangos (Byte)."""
     import numpy as np
@@ -397,8 +403,7 @@ def make_k(cls, kmap, ranges, gt, proj, dest_k, dest_class):
         if lower is not None:
             sel &= k > lower
         rc[sel & (rc == 0)] = i
-    ramp = [(215, 48, 39), (252, 141, 89), (254, 224, 144), (224, 243, 248), (145, 191, 219), (69, 117, 180)]
-    colors = {i: ramp[min(len(ramp) - 1, round((i - 1) * (len(ramp) - 1) / max(1, len(ranges) - 1)))] for i in range(1, len(ranges) + 1)}
+    colors = k_class_colors(len(ranges))
     _write(dest_class, rc, gt, proj, _gdal().GDT_Byte, nodata=0, colors=colors, names=[""] + [lab for _, lab in ranges])
     return {lab: int((rc == i).sum()) for i, (_, lab) in enumerate(ranges, 1)}
 

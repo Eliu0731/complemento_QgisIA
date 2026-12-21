@@ -12,7 +12,7 @@ from qgis.core import QgsRasterLayer
 from . import geodata
 from .soilgrids_core import *  # noqa: F401,F403
 from .soilgrids_core import (CITA, HOST, MAX_ARCHIVOS, MAX_LADO_GRADOS, NOMBRES_VAR, PROFUNDIDADES, SCHEMA, TEXTURAS, TOOL, VARIABLES, WCS, SoilgridsError,
-                             clean_ranges, free_name, make_k, make_pct, make_texture, plan, stem, table_k, wcs_url)
+                             clean_ranges, free_name, k_class_colors, make_k, make_pct, make_texture, plan, stem, table_k, wcs_url)
 
 MAX_BYTES = 80_000_000
 
@@ -116,14 +116,18 @@ class SoilgridsTools:
 
             layers, notes = [], []
 
-            def add(path, name, kind, extra=None):
+            def add(path, name, kind, extra=None, palette=None):
                 layer = QgsRasterLayer(path, name)
                 if not layer.isValid():
                     notes.append("QGIS no pudo abrir %s" % path)
                     return
                 if kind == "paleta":
                     try:
-                        classes = QgsPalettedRasterRenderer.classDataFromRaster(layer.dataProvider(), 1)
+                        # colores y etiquetas propios (classDataFromRaster no respeta la paleta del GeoTIFF en todas las versiones)
+                        from qgis.PyQt.QtGui import QColor
+
+                        items = palette or []
+                        classes = [QgsPalettedRasterRenderer.Class(code, QColor(*rgb), label) for code, rgb, label in items]
                         layer.setRenderer(QgsPalettedRasterRenderer(layer.dataProvider(), 1, classes))
                     except Exception:  # noqa: BLE001
                         pass
@@ -144,11 +148,13 @@ class SoilgridsTools:
                 if m["tipo"] == "pct":
                     add(m["archivo"], "%s %s %s (%%) %s" % (prefix, NOMBRES_VAR[m["var"]], m["prof"], job_plan["stat"]), "rampa", {"crudo_g_kg": m["crudo"]})
                 else:
-                    add(m["archivo"], "%s textura USDA %s" % (prefix, m["prof"]), "paleta", {"pixeles_por_clase": m["pixeles"]})
+                    add(m["archivo"], "%s textura USDA %s" % (prefix, m["prof"]), "paleta", {"pixeles_por_clase": m["pixeles"]}, [(c, rgb, es) for c, _, es, rgb in TEXTURAS])
                     if m.get("k_archivo"):
                         add(m["k_archivo"], "%s K (cm/h) %s" % (prefix, m["prof"]), "rampa")
                     if m.get("k_clases_archivo"):
-                        add(m["k_clases_archivo"], "%s K clases %s" % (prefix, m["prof"]), "paleta", {"pixeles_por_clase": m["k_clases_pixeles"]})
+                        cols = k_class_colors(len(ranges))
+                        add(m["k_clases_archivo"], "%s K clases %s" % (prefix, m["prof"]), "paleta", {"pixeles_por_clase": m["k_clases_pixeles"]},
+                            [(i, cols[i], lab) for i, (_, lab) in enumerate(ranges, 1)])
             res = {"region": bbox, "estadistico": job_plan["stat"], "profundidades": job_plan["profundidades"], "capas": layers, "unidades": "% (0-100); el sin dato de SoilGrids (0 g/kg) esta enmascarado",
                    "descargas": [{"cobertura": j["coverage"], "bytes": j.get("bytes")} for j in jobs], "cita": CITA}
             if action == "textura":
