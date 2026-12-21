@@ -72,7 +72,7 @@ z = q["carpetas"][1]["entidades"][1]; assert z["geometry"]["type"] == "MultiPoly
 raises(dg.parse_kml, "vacio", b""); raises(dg.parse_kml, "kmz", b"PK\x03\x04abc"); raises(dg.parse_kml, "doctype", b"<!DOCTYPE html><html></html>")
 raises(dg.parse_kml, "entity", b'<?xml version="1.0"?><kml><!ENTITY a "b"></kml>'); raises(dg.parse_kml, "no es un kml", b"<html><body>hola</body></html>")
 raises(dg.parse_kml, "no se pudo leer", b"<kml><Document>"); 
-old = dg.MAX_FEATURES; dg.MAX_FEATURES = 3; raises(dg.parse_kml, "mas de 3 entidades", EST); dg.MAX_FEATURES = old
+from qgis_claude_agent import datagua_core as dgc; old = dgc.MAX_FEATURES; dgc.MAX_FEATURES = 3; raises(dg.parse_kml, "mas de 3 entidades", EST); dgc.MAX_FEATURES = old
 assert dg.in_bbox({"type": "Point", "coordinates": [-70.5, 19]}, [-71, 18.5, -70, 19.5]) and not dg.in_bbox({"type": "Point", "coordinates": [-72, 19]}, [-71, 18.5, -70, 19.5])
 assert dg.in_bbox(reg[0]["geometry"], [-71, 19.5, -70, 20.5]) and not dg.in_bbox(reg[1]["geometry"], [-71, 19.5, -70, 20.5])
 f = dg.filter_parsed(p, [-71, 18.5, -70, 19.5]); assert [c["nombre"] for c in f["carpetas"]] == ["Regiones", "Hidrometricas", "Pluviométricas"] and [e["properties"]["nombre"] for e in f["carpetas"][1]["entidades"]] == ["Yaque del Norte-Manabao", "Yuna-Los Quemados"]

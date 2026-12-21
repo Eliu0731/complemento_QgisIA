@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rd-datos-mcp"
+version = "0.1.0"
+description = "Servidor MCP con las herramientas de datos de qgis_claude_agent (DATAGUA, GeoNames, iEarth) sin QGIS"
+requires-python = ">=3.9"
+dependencies = ["mcp>=1.2"]
+
+[project.scripts]
+rd-datos-mcp = "rd_datos_mcp.servidor:main"
+
+[tool.setuptools]
+packages = ["rd_datos_mcp"]

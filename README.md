@@ -2,7 +2,7 @@
 
 Complemento (plugin) de QGIS que añade un **panel de chat con un agente de IA** que trabaja sobre tu proyecto: inspecciona capas, consulta atributos, calcula estadísticas, ejecuta algoritmos de Processing y código PyQGIS (con confirmación), adjunta imágenes y documentos, y descarga datos de plataformas geográficas abiertas. No usa MCP, ni servidores propios, ni librerías externas: solo la API del proveedor que elijas con tu propia clave.
 
-- **Versión actual:** 0.7.2 (experimental). QGIS ≥ 3.28, compatible con Qt6.
+- **Versión actual:** 0.7.3 (experimental). QGIS ≥ 3.28, compatible con Qt6.
 - **Proveedores:** Anthropic (Claude), Google Gemini, Alibaba Qwen, DeepSeek, OpenAI, Meta (Muse Ember), Groq, OpenRouter, Ollama (local) y cualquier servidor compatible con OpenAI.
 - **Idioma de trabajo:** español (mensajes del agente, documentación y changelogs).
 
@@ -76,8 +76,9 @@ Dependencias opcionales: Pillow (animaciones; viene con QGIS en la mayoría de i
 
 ## Estructura del repositorio
 ```
-plugin/qgis_claude_agent/   Código del complemento (v0.7.2)
+plugin/qgis_claude_agent/   Código del complemento (v0.7.3)
   tests/test_animation.py   42 pruebas del módulo de animación (corren fuera de QGIS)
+servidor_mcp/               Servidor MCP independiente con las herramientas de datos (sin QGIS)
 tests/                      Suite sintética (stubs de QGIS en tests/qgis, PyQt5 requerido)
   bloques/                  Bloques de pruebas que cada parche añadió a test_v04.py
 patches/                    Maquinaria de parches usada para actualizar instalaciones en caliente
@@ -110,7 +111,7 @@ Sin probar con cuenta, clave o datos reales: `georreferenciar` a través del cha
 ## Documentación
 - [Historial v0.1 – v0.6.0 y decisiones](docs/changelog_historial.md)
 - [v0.6.1 – v0.6.3](docs/changelog_v0.6.1-0.6.3.md) · [GloFAS/EWDS](docs/ewds_v0.6.1.md)
-- [v0.6.4 Catastros](docs/changelog_v0.6.4.md) · [v0.6.5 GEM-15](docs/changelog_v0.6.5.md) · [v0.6.6 Datos dominicanos](docs/changelog_v0.6.6.md) · [v0.6.7 Meta Muse Ember](docs/changelog_v0.6.7.md) · [v0.6.8 Georreferenciar](docs/changelog_v0.6.8.md) · [v0.6.9 GeoNames](docs/changelog_v0.6.9.md) · [v0.6.10 DeepSeek 1214](docs/changelog_v0.6.10.md) · [v0.7.0 Google Earth Engine](docs/changelog_v0.7.0.md) · [v0.7.1 iEarth](docs/changelog_v0.7.1.md) · [v0.7.2 DATAGUA](docs/changelog_v0.7.2.md)
+- [v0.6.4 Catastros](docs/changelog_v0.6.4.md) · [v0.6.5 GEM-15](docs/changelog_v0.6.5.md) · [v0.6.6 Datos dominicanos](docs/changelog_v0.6.6.md) · [v0.6.7 Meta Muse Ember](docs/changelog_v0.6.7.md) · [v0.6.8 Georreferenciar](docs/changelog_v0.6.8.md) · [v0.6.9 GeoNames](docs/changelog_v0.6.9.md) · [v0.6.10 DeepSeek 1214](docs/changelog_v0.6.10.md) · [v0.7.0 Google Earth Engine](docs/changelog_v0.7.0.md) · [v0.7.1 iEarth](docs/changelog_v0.7.1.md) · [v0.7.2 DATAGUA](docs/changelog_v0.7.2.md) · [v0.7.3 Servidor MCP](docs/changelog_v0.7.3.md)
 - [Guía de desarrollo y parches](docs/DESARROLLO.md)
 
 ## Créditos y citas de datos
