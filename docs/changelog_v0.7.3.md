@@ -18,3 +18,11 @@ Seis herramientas: `fuentes_buscar`, `datagua_plataformas`, `datagua_descargar`,
 ## Lo que no se hizo
 - Cargar/recortar GeoTIFF de iEarth (GDAL), Earth Engine (credenciales) y caudales (sin API).
 - No se comprobó que el asistente integrado de RustGIS use servidores MCP externos.
+
+## Verificación real (21-dic-2026, Python 3.12 de QGIS 3.44.9, sin tocar el plugin instalado)
+Ejecutado desde el commit 81c2fe4 en una carpeta temporal (borrada después):
+- `datagua_descargar estaciones` con bbox de Barahona: 586 entidades en el mapa, 29 devueltas (Regiones 1, Cuencas 10, Registros de Lluvia 12, Registros de Caudal 6), igual que con el plugin en QGIS. La estación 4986 «Barahona» cae en [-71.10278, 18.21389].
+- `datagua_descargar curvas_idf`: 93 de 93 (60 puntos + 1 polígono + 32 puntos).
+- `geonames_buscar` «barahona» clase P: Santa Cruz de Barahona (PPLA, 77 160 hab.); 38 montes (clase T, código MT) dentro del bbox; los GeoJSON no traen `elevacion_m`.
+- `iearth_catalogo`: GAIA 1985-2025 (41 años). `iearth_buscar` Barahona 2000-2024 cada 4 años: 7 mosaicos, 30,5 MB.
+No se probó con un cliente real de RustGIS.
