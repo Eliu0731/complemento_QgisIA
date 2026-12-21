@@ -530,12 +530,15 @@ from . import datagua  # noqa: E402  (DATAGUA, v0.7.2)
 
 from . import sigeo  # noqa: E402  (SIGEO RD, v0.7.4)
 
+from . import soilgrids  # noqa: E402  (SoilGrids, v0.7.5)
+
 SCHEMAS.append(eetools.SCHEMA)
 SCHEMAS.append(iearthtools.SCHEMA)
 SCHEMAS.append(datagua.SCHEMA)
 SCHEMAS.append(sigeo.SCHEMA)
-NET_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL})
-DATA_WRITE_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL})
+SCHEMAS.append(soilgrids.SCHEMA)
+NET_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL, soilgrids.TOOL})
+DATA_WRITE_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL, soilgrids.TOOL})
 TOOL_SCHEMAS.extend(SCHEMAS)
 WRITE_TOOLS.update(DATA_WRITE_TOOLS)
 WRITE_TOOLS.update(LOCAL_WRITE_TOOLS)
@@ -3389,6 +3392,7 @@ eetools.register_methods(NetTools)
 iearthtools.register_methods(NetTools)
 datagua.register_methods(NetTools)
 sigeo.register_methods(NetTools)
+soilgrids.register_methods(NetTools)
 
 
 def install(toolbox_cls):

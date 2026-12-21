@@ -865,6 +865,39 @@
       "how_to": "Herramienta datagua: plataformas (sin red) -> descargar capa='estaciones' o 'curvas_idf' (KML publico de Google My Maps convertido a capas). Caudagua y Maximas Diarias son aplicaciones web sin API: open_in_browser."
     },
     {
+      "id": "soilgrids",
+      "name": "SoilGrids 2.0 (ISRIC): propiedades del suelo globales a 250 m",
+      "category": "Terreno y clima",
+      "desc": "Predicciones globales de arena, limo, arcilla (y otras propiedades del suelo) a 250 m en 6 profundidades (0-200 cm), con media, cuantiles e incertidumbre. WCS abierto en maps.isric.org (el plugin lo usa con la herramienta soilgrids), archivos COG/VRT en files.isric.org y API REST puntual en rest.isric.org. Valores modelados, no medidos; en el WCS el 0 es sin dato.",
+      "access": [
+        "ogc",
+        "download",
+        "api"
+      ],
+      "verified": true,
+      "license": "CC BY 4.0 (ISRIC - World Soil Information); cita Poggio et al. (2021), SOIL 7, 217-240",
+      "keywords": [
+        "soilgrids",
+        "isric",
+        "suelo",
+        "textura",
+        "arena",
+        "limo",
+        "arcilla",
+        "clay",
+        "sand",
+        "silt",
+        "conductividad hidraulica",
+        "infiltracion"
+      ],
+      "urls": {
+        "wcs": "https://maps.isric.org/mapserv?map=/map/clay.map&SERVICE=WCS&REQUEST=GetCapabilities",
+        "archivos": "https://files.isric.org/soilgrids/latest/data/",
+        "api_rest": "https://rest.isric.org/soilgrids/v2.0/docs"
+      },
+      "how_to": "Usa la herramienta soilgrids (descargar/textura) con bbox o capa_region."
+    },
+    {
       "id": "sigeo_rd",
       "name": "SIGEO RD: capas ambientales del Ministerio de Medio Ambiente (servicio ArcGIS publico)",
       "category": "Por pais",
