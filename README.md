@@ -2,7 +2,7 @@
 
 Complemento (plugin) de QGIS que añade un **panel de chat con un agente de IA** que trabaja sobre tu proyecto: inspecciona capas, consulta atributos, calcula estadísticas, ejecuta algoritmos de Processing y código PyQGIS (con confirmación), adjunta imágenes y documentos, y descarga datos de plataformas geográficas abiertas. No usa MCP, ni servidores propios, ni librerías externas: solo la API del proveedor que elijas con tu propia clave.
 
-- **Versión actual:** 0.7.4 (experimental). QGIS ≥ 3.28, compatible con Qt6.
+- **Versión actual:** 0.7.5 (experimental). QGIS ≥ 3.28, compatible con Qt6.
 - **Proveedores:** Anthropic (Claude), Google Gemini, Alibaba Qwen, DeepSeek, OpenAI, Meta (Muse Ember), Groq, OpenRouter, Ollama (local) y cualquier servidor compatible con OpenAI.
 - **Idioma de trabajo:** español (mensajes del agente, documentación y changelogs).
 
@@ -76,7 +76,7 @@ Dependencias opcionales: Pillow (animaciones; viene con QGIS en la mayoría de i
 
 ## Estructura del repositorio
 ```
-plugin/qgis_claude_agent/   Código del complemento (v0.7.4)
+plugin/qgis_claude_agent/   Código del complemento (v0.7.5)
   tests/test_animation.py   42 pruebas del módulo de animación (corren fuera de QGIS)
 servidor_mcp/               Servidor MCP independiente con las herramientas de datos (sin QGIS)
 tests/                      Suite sintética (stubs de QGIS en tests/qgis, PyQt5 requerido)
