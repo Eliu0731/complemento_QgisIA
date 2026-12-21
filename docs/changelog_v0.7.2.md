@@ -31,4 +31,16 @@ Filtros: `bbox` o `capa_region` (solo lo que cae dentro; líneas y polígonos po
 - Caudagua y Máximas Diarias se abren con `open_in_browser`. El agente tiene prohibido inventar valores de caudal.
 - No hay licencia publicada en la página: se cita a DATAGUA y a la fuente original (INDRHI, ONAMET, IICA/INAPA).
 - Pruebas automáticas: `tests/test_datagua.py` (KML con la estructura de los mapas reales, red y capas simuladas).
-- Comprobado en la web: los dos KML responden en público con la estructura descrita (raíz `kml` 2.2, carpetas, `ExtendedData`). **Sin probar dentro de un QGIS real.**
+- Comprobado en la web: los dos KML responden en público con la estructura descrita (raíz `kml` 2.2, carpetas, `ExtendedData`).
+
+## Verificación real en QGIS 3.44.9 (20-dic-2026)
+Instalada la 0.7.2 en el QGIS del usuario (commit `34a042c`, md5 de los 6 archivos cambiados comprobado, copia de seguridad previa) y llamada la herramienta como la usa el agente:
+- `plataformas`: devuelve las 4 plataformas (2 descargables, 2 no).
+- `descargar capa='estaciones'` con `bbox` de Barahona `[-71.7, 17.7, -70.9, 18.4]`: 586 entidades en el mapa, 29 cargadas en 4 capas (Regiones 1, Cuencas 10, Registros de Lluvia 12, Registros de Caudal 6). Los conteos coinciden con un recuento aparte hecho con `ElementTree` sobre el mismo KML (puntos dentro del bbox; polígonos que intersectan el bbox). Las coordenadas de cada punto coinciden con el campo `COORDENADAS DECIMALES` de su ficha (por ejemplo, la estación pluviométrica 4986 «Barahona» en 18.21389, -71.10278).
+- `descargar capa='curvas_idf'` sin filtro: 93 de 93 entidades en 3 capas (`pluviometricas_idf` 60 puntos y 1 polígono; `Curvas_IDF` 32 puntos con el campo `enlace`). El enlace a mega.nz queda como atributo y no se descarga nada de Mega: en la carpeta solo hay `.kml` y `.geojson`.
+- Todas las capas válidas, en EPSG:4326. La confirmación recibió la URL exacta del KML. Dibujado sobre el mapa base MapTiler Streets v2: las estaciones caen sobre sus poblaciones y no hay marca de agua.
+- Limpieza posterior: capas de prueba y carpeta `data/datagua` quitadas.
+
+## Caudales: lo que se comprobó y no se pudo
+La fuente de Caudagua (Hydroserver de BYU) no es accesible: `byuhydro.byu.edu` no respondió (tiempo agotado) y `worldwater.byu.edu` devolvió 403 a las consultas automáticas desde el QGIS del usuario. No se intentó saltar ese bloqueo. Por eso no hay acción `caudales`; para series de caudal hace falta que DATAGUA o el INDRHI indiquen una dirección de servicio abierta (WaterOneFlow/WaterML) o que compartan los datos.
+
