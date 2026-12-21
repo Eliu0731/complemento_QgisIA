@@ -528,11 +528,14 @@ from . import iearthtools  # noqa: E402  (iEarth DataHub, v0.7.1)
 
 from . import datagua  # noqa: E402  (DATAGUA, v0.7.2)
 
+from . import sigeo  # noqa: E402  (SIGEO RD, v0.7.4)
+
 SCHEMAS.append(eetools.SCHEMA)
 SCHEMAS.append(iearthtools.SCHEMA)
 SCHEMAS.append(datagua.SCHEMA)
-NET_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL})
-DATA_WRITE_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL})
+SCHEMAS.append(sigeo.SCHEMA)
+NET_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL})
+DATA_WRITE_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL})
 TOOL_SCHEMAS.extend(SCHEMAS)
 WRITE_TOOLS.update(DATA_WRITE_TOOLS)
 WRITE_TOOLS.update(LOCAL_WRITE_TOOLS)
@@ -3385,6 +3388,7 @@ NetTools._georef_ctx = _georef_ctx
 eetools.register_methods(NetTools)
 iearthtools.register_methods(NetTools)
 datagua.register_methods(NetTools)
+sigeo.register_methods(NetTools)
 
 
 def install(toolbox_cls):

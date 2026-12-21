@@ -865,6 +865,45 @@
       "how_to": "Herramienta datagua: plataformas (sin red) -> descargar capa='estaciones' o 'curvas_idf' (KML publico de Google My Maps convertido a capas). Caudagua y Maximas Diarias son aplicaciones web sin API: open_in_browser."
     },
     {
+      "id": "sigeo_rd",
+      "name": "SIGEO RD: capas ambientales del Ministerio de Medio Ambiente (servicio ArcGIS publico)",
+      "category": "Por pais",
+      "desc": "Visor SIGEO RD del Ministerio de Medio Ambiente y Recursos Naturales. Su servidor ArcGIS REST (Mapas_MIL1) es publico y ofrece 15 capas: areas protegidas, zonas de vida, provincias, lagunas, presas, mangles, arrecifes, dunas, estuarios, inundaciones, potencial eolico, asociacion de suelos, capacidad productiva y reptiles. Las demas capas del visor (cuencas, aves, regiones, recarga hidrica...) exigen sesion en la web.",
+      "access": [
+        "download",
+        "portal",
+        "arcgis"
+      ],
+      "verified": true,
+      "license": "Sin licencia publicada; cita al Ministerio de Medio Ambiente y Recursos Naturales (SIGEO RD)",
+      "keywords": [
+        "sigeo",
+        "sigeo rd",
+        "sigeord",
+        "medio ambiente",
+        "ministerio de medio ambiente",
+        "areas protegidas",
+        "zonas de vida",
+        "lagunas",
+        "presas",
+        "mangles",
+        "arrecifes",
+        "dunas",
+        "estuarios",
+        "inundaciones",
+        "potencial eolico",
+        "suelos",
+        "capacidad productiva",
+        "arcgis",
+        "republica dominicana"
+      ],
+      "urls": {
+        "servicio": "https://arcgis.ambiente.gob.do/server/rest/services/Mapas_MIL1/MapServer",
+        "portal": "https://sigeord.ambiente.gob.do"
+      },
+      "how_to": "Herramienta sigeo_rd: capas (lista las 15 del servicio publico) -> descargar capa='<nombre o id>' con bbox/capa_region y/o where (GeoJSON EPSG:4326, paginado). El visor pide sesion y el plugin no la usa: las capas que solo estan en el visor hay que pedirlas al Ministerio."
+    },
+    {
       "id": "esri_landcover",
       "name": "Cobertura del suelo Esri / Impact Observatory (10 m)",
       "category": "Naturaleza y medio ambiente",
