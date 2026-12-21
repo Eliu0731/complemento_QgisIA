@@ -17,3 +17,13 @@ Pedido: conectar el complemento al visor https://sigeord.ambiente.gob.do/map «v
 - `sigeo_rd action='descargar' capa=<nombre o id>`: cuenta los registros, los baja paginados como GeoJSON en EPSG:4326 (tope 20 000) y los carga en el grupo «Claude». Filtros: `bbox`/`capa_region`, `where` (sin `;` ni comentarios), `campos`, `name`.
 - El anfitrión `arcgis.ambiente.gob.do` está en el catálogo (`sigeo_rd`), así que no pregunta cada vez. Catálogo: 60 fuentes.
 - Pruebas: `tests/test_sigeo.py`; todas las suites pasan (v03, v04, v04b, ee, georef, providers, iearth, datagua, sigeo).
+
+## Verificación real (21-dic-2026, QGIS 3.44.9, plugin 0.7.4 instalado con copia de seguridad)
+Con el ToolBox real del plugin y bbox de Barahona [-71.7, 17.7, -70.9, 18.4], comparado con el conteo independiente del servidor (`returnCountOnly`):
+- `capas`: 15 capas.
+- Areas_Protegidas 17/17, Zonas_de_vida 26/26, Lagunas 23/23, Provincias 5/5; todas válidas, EPSG:4326.
+- Presas: 0 en esa zona (el servidor también da 0) → error claro «no tiene registros con ese filtro».
+- `where="PROVINCI0='Barahona'"` + `campos`: 1 entidad (164 868,8 ha) con solo esos dos campos. `where` con `;` rechazado.
+- Ninguna pregunta de confirmación (el anfitrión está en el catálogo) y ninguna credencial usada.
+- Renderizado sobre MapTiler Streets v2: sin marca de agua; las lagunas (Enriquillo, Rincón, Oviedo), las áreas protegidas y las zonas de vida caen donde corresponde.
+Nota: la verificación con urllib necesita un User-Agent descriptivo (con el de Python por defecto el servidor responde 403); el plugin va con el suyo.
