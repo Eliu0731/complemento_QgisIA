@@ -211,7 +211,8 @@ def componer(op, avisar, advertir):
                     it.headingSymbol.symbol.height = 8.5 * k
         lyt.setDefinition(definicion)
 
-    paso("los retoques", retoques)
+    if hasattr(lyt, "getDefinition"):
+        paso("los retoques", retoques)
 
     salida = None
     formato = (op.get("formato") or "").upper()
