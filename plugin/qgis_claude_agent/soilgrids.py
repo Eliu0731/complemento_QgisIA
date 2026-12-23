@@ -27,7 +27,7 @@ class SoilgridsTools:
         if action not in ("info", "descargar", "textura"):
             raise ToolError("action debe ser info, descargar o textura.")
         if action == "info":
-            out = {"variables": {k: NOMBRES_VAR[k] for k in VARIABLES}, "profundidades": list(PROFUNDIDADES), "estadisticos": ["mean", "Q0.05", "Q0.5", "Q0.95", "uncertainty"],
+            out = {"variables": {k: NOMBRES_VAR[k] for k in VARIABLES}, "profundidades": list(PROFUNDIDADES), "estadisticos": ["mean", "Q0.05", "Q0.5", "Q0.95"],
                    "unidad_original": "g/kg (dividir entre 10 = %); en el WCS el valor 0 es 'sin dato' (mar, agua, urbano)", "resolucion": "250 m", "licencia": "CC BY 4.0",
                    "servicio": WCS + "?map=/map/<clay|sand|silt>.map", "region_maxima": "%g x %g grados" % (MAX_LADO_GRADOS, MAX_LADO_GRADOS),
                    "ejemplos": ["soilgrids action='descargar' bbox=[-71.7,17.7,-70.9,18.4] profundidades=['0-5cm','5-15cm']",

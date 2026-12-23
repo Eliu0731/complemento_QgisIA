@@ -21,7 +21,8 @@ VARIABLES = ("clay", "sand", "silt")
 NOMBRES_VAR = {"clay": "arcilla", "sand": "arena", "silt": "limo"}
 ALIAS_VAR = {"arcilla": "clay", "arena": "sand", "limo": "silt", "clay": "clay", "sand": "sand", "silt": "silt"}
 PROFUNDIDADES = ("0-5cm", "5-15cm", "15-30cm", "30-60cm", "60-100cm", "100-200cm")
-ESTADISTICOS = ("mean", "Q0.05", "Q0.5", "Q0.95", "uncertainty")
+# La cobertura "uncertainty" existe en el WCS pero no se ofrece: su unidad/escala no se verifico (mean y los cuantiles si estan en g/kg).
+ESTADISTICOS = ("mean", "Q0.05", "Q0.5", "Q0.95")
 MAX_LADO_GRADOS = 6.0
 MAX_ARCHIVOS = 12
 MAX_PROF_TEXTURA = 3
@@ -61,7 +62,7 @@ SCHEMA = {
             "action": {"type": "string", "enum": ["info", "descargar", "textura"]},
             "variables": {"type": "array", "items": {"type": "string", "enum": ["clay", "sand", "silt", "arcilla", "arena", "limo"]}, "description": "descargar: por defecto las tres"},
             "profundidades": {"type": "array", "items": {"type": "string", "enum": list(PROFUNDIDADES)}, "description": "Por defecto ['0-5cm']. Maximo 12 archivos (variables x profundidades); en textura, 3 profundidades."},
-            "estadistico": {"type": "string", "enum": list(ESTADISTICOS), "description": "Por defecto mean (Q0.05/Q0.5/Q0.95 = cuantiles de la prediccion; uncertainty = incertidumbre)"},
+            "estadistico": {"type": "string", "enum": list(ESTADISTICOS), "description": "Por defecto mean (Q0.05/Q0.5/Q0.95 = cuantiles de la prediccion)"},
             "bbox": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4, "description": "[oeste, sur, este, norte] en EPSG:4326 (maximo 6 grados por lado)"},
             "capa_region": {"type": "string", "description": "Capa del proyecto cuya extension define la region (en vez de bbox)"},
             "k_por_textura": {"type": "object", "description": "textura: K en cm/h por clase, p. ej. {\"sand\": 21, \"clay\": 0.06}. Claves en ingles USDA o espanol; las clases sin valor quedan sin dato. Indica la fuente de la tabla en tu respuesta."},
@@ -136,8 +137,6 @@ def plan(args, action, region):
         variables = parse_variables(args.get("variables"))
         depths = parse_depths(args.get("profundidades"))
     stat = parse_stat(args.get("estadistico"))
-    if action == "textura" and stat == "uncertainty":
-        raise SoilgridsError("La textura necesita mean o un cuantil, no 'uncertainty'.")
     if region is None:
         raise SoilgridsError("Indica la region con bbox o capa_region.")
     bbox = check_bbox(region)
@@ -338,14 +337,10 @@ def _write(path, array, gt, proj, gdal_type, nodata=None, colors=None, names=Non
     return path
 
 
-def make_pct(raw_paths, dest_for):
-    """raw_paths {var: ruta g/kg} -> {var: ruta % Float32}. 0 = sin dato (con las tres variables, donde arena+limo+arcilla = 0)."""
+def pct_arrays(arrays):
+    """{var: array g/kg} -> {var: array % float32}. 0 = sin dato (con las tres variables, donde arena+limo+arcilla = 0); el sin dato queda en NODATA_PCT."""
     import numpy as np
 
-    arrays = {}
-    gt = proj = None
-    for var, path in raw_paths.items():
-        arrays[var], gt, proj = read_band(path)
     shapes = {a.shape for a in arrays.values()}
     if len(shapes) != 1:
         raise SoilgridsError("Los rasters descargados no tienen el mismo tamano.")
@@ -356,44 +351,27 @@ def make_pct(raw_paths, dest_for):
     out = {}
     for var, arr in arrays.items():
         mask = nodata if nodata is not None else (arr == 0)
-        pct = np.where(mask, NODATA_PCT, arr.astype("float32") / 10.0).astype("float32")
-        out[var] = _write(dest_for(var), pct, gt, proj, _gdal().GDT_Float32, nodata=NODATA_PCT)
+        out[var] = np.where(mask, NODATA_PCT, arr.astype("float32") / 10.0).astype("float32")
     return out
 
 
-def make_texture(raw_paths, dest):
-    """Raster de clases USDA (Byte, 0 = sin dato) y conteo de pixeles por clase."""
-    import numpy as np
-
-    sand, gt, proj = read_band(raw_paths["sand"])
-    silt, _, _ = read_band(raw_paths["silt"])
-    clay, _, _ = read_band(raw_paths["clay"])
+def texture_array(sand, silt, clay):
+    """Arrays g/kg -> (clases USDA uint8, 0 = sin dato; conteo de pixeles por clase en espanol)."""
     if not (sand.shape == silt.shape == clay.shape):
         raise SoilgridsError("Los rasters descargados no tienen el mismo tamano.")
     cls = clases_textura(sand.astype("float64") / 10.0, silt.astype("float64") / 10.0, clay.astype("float64") / 10.0)
-    colors = {code: rgb for code, _, _, rgb in TEXTURAS}
-    names = [""] + [es for _, _, es, _ in TEXTURAS]
-    _write(dest, cls, gt, proj, _gdal().GDT_Byte, nodata=0, colors=colors, names=names)
-    counts = {es: int((cls == code).sum()) for code, _, es, _ in TEXTURAS}
-    return cls, counts, (gt, proj)
+    return cls, {es: int((cls == code).sum()) for code, _, es, _ in TEXTURAS}
 
 
-def k_class_colors(n):
-    """Colores {codigo: RGB} de n clases de K (de rojo = lenta a azul = rapida)."""
-    ramp = [(215, 48, 39), (252, 141, 89), (254, 224, 144), (224, 243, 248), (145, 191, 219), (69, 117, 180)]
-    return {i: ramp[min(len(ramp) - 1, round((i - 1) * (len(ramp) - 1) / max(1, n - 1)))] for i in range(1, n + 1)}
-
-
-def make_k(cls, kmap, ranges, gt, proj, dest_k, dest_class):
-    """Raster de K (cm/h, Float32) por clase de textura; con ranges, ademas raster de rangos (Byte)."""
+def k_arrays(cls, kmap, ranges):
+    """Clases de textura + {codigo: K cm/h} -> (K float32 con NODATA_PCT, raster de rangos uint8 o None, conteo por rango o None)."""
     import numpy as np
 
     k = np.full(cls.shape, NODATA_PCT, dtype="float32")
     for code, val in kmap.items():
         k[cls == code] = val
-    _write(dest_k, k, gt, proj, _gdal().GDT_Float32, nodata=NODATA_PCT)
     if not ranges:
-        return None
+        return k, None, None
     rc = np.zeros(cls.shape, dtype="uint8")
     valid = k != NODATA_PCT
     maxes = [mx for mx, _ in ranges]
@@ -403,9 +381,45 @@ def make_k(cls, kmap, ranges, gt, proj, dest_k, dest_class):
         if lower is not None:
             sel &= k > lower
         rc[sel & (rc == 0)] = i
+    return k, rc, {lab: int((rc == i).sum()) for i, (_, lab) in enumerate(ranges, 1)}
+
+
+def k_class_colors(n):
+    """Colores {codigo: RGB} de n clases de K (de rojo = lenta a azul = rapida)."""
+    ramp = [(215, 48, 39), (252, 141, 89), (254, 224, 144), (224, 243, 248), (145, 191, 219), (69, 117, 180)]
+    return {i: ramp[min(len(ramp) - 1, round((i - 1) * (len(ramp) - 1) / max(1, n - 1)))] for i in range(1, n + 1)}
+
+
+# ---- GDAL (solo dentro de QGIS): leen/escriben con las funciones puras de arriba
+def make_pct(raw_paths, dest_for):
+    """raw_paths {var: ruta g/kg} -> {var: ruta % Float32}."""
+    arrays, gt, proj = {}, None, None
+    for var, path in raw_paths.items():
+        arrays[var], gt, proj = read_band(path)
+    return {var: _write(dest_for(var), pct, gt, proj, _gdal().GDT_Float32, nodata=NODATA_PCT) for var, pct in pct_arrays(arrays).items()}
+
+
+def make_texture(raw_paths, dest):
+    """Raster de clases USDA (Byte, 0 = sin dato) y conteo de pixeles por clase."""
+    sand, gt, proj = read_band(raw_paths["sand"])
+    silt, _, _ = read_band(raw_paths["silt"])
+    clay, _, _ = read_band(raw_paths["clay"])
+    cls, counts = texture_array(sand, silt, clay)
+    colors = {code: rgb for code, _, _, rgb in TEXTURAS}
+    names = [""] + [es for _, _, es, _ in TEXTURAS]
+    _write(dest, cls, gt, proj, _gdal().GDT_Byte, nodata=0, colors=colors, names=names)
+    return cls, counts, (gt, proj)
+
+
+def make_k(cls, kmap, ranges, gt, proj, dest_k, dest_class):
+    """Raster de K (cm/h, Float32) por clase de textura; con ranges, ademas raster de rangos (Byte)."""
+    k, rc, counts = k_arrays(cls, kmap, ranges)
+    _write(dest_k, k, gt, proj, _gdal().GDT_Float32, nodata=NODATA_PCT)
+    if rc is None:
+        return None
     colors = k_class_colors(len(ranges))
     _write(dest_class, rc, gt, proj, _gdal().GDT_Byte, nodata=0, colors=colors, names=[""] + [lab for _, lab in ranges])
-    return {lab: int((rc == i).sum()) for i, (_, lab) in enumerate(ranges, 1)}
+    return counts
 
 
 def free_name(folder, name):

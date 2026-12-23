@@ -2,7 +2,7 @@
 
 Complemento (plugin) de QGIS que añade un **panel de chat con un agente de IA** que trabaja sobre tu proyecto: inspecciona capas, consulta atributos, calcula estadísticas, ejecuta algoritmos de Processing y código PyQGIS (con confirmación), adjunta imágenes y documentos, y descarga datos de plataformas geográficas abiertas. No usa MCP, ni servidores propios, ni librerías externas: solo la API del proveedor que elijas con tu propia clave.
 
-- **Versión actual:** 0.7.5 (experimental). QGIS ≥ 3.28, compatible con Qt6.
+- **Versión actual:** 0.7.6 (experimental). QGIS ≥ 3.28, compatible con Qt6.
 - **Proveedores:** Anthropic (Claude), Google Gemini, Alibaba Qwen, DeepSeek, OpenAI, Meta (Muse Ember), Groq, OpenRouter, Ollama (local) y cualquier servidor compatible con OpenAI.
 - **Idioma de trabajo:** español (mensajes del agente, documentación y changelogs).
 
@@ -76,9 +76,10 @@ Dependencias opcionales: Pillow (animaciones; viene con QGIS en la mayoría de i
 
 ## Estructura del repositorio
 ```
-plugin/qgis_claude_agent/   Código del complemento (v0.7.5)
+plugin/qgis_claude_agent/   Código del complemento (v0.7.6)
   tests/test_animation.py   42 pruebas del módulo de animación (corren fuera de QGIS)
 servidor_mcp/               Servidor MCP independiente con las herramientas de datos (sin QGIS)
+arcgis_pro/                 Caja de herramientas de ArcGIS Pro (RD_Datos.pyt) con las mismas fuentes de datos
 tests/                      Suite sintética (stubs de QGIS en tests/qgis, PyQt5 requerido)
   bloques/                  Bloques de pruebas que cada parche añadió a test_v04.py
 patches/                    Maquinaria de parches usada para actualizar instalaciones en caliente
@@ -97,6 +98,7 @@ python tests/test_agent.py; python tests/test_v03.py; python tests/test_provider
 python tests/test_georef.py    # georreferenciación: ajuste, plan, GDAL simulado y herramienta completa
 python tests/test_iearth.py    # iEarth (GAIA): catálogo, búsqueda de mosaicos y carga con GDAL simulado
 python tests/test_ee.py        # Google Earth Engine con un `ee` simulado: lógica, permisos y herramienta completa
+python tests/test_sigeo.py; python tests/test_soilgrids.py; python tests/test_soilgrids_core.py   # SIGEO RD y SoilGrids
 python tests/test_datagua.py   # DATAGUA: lectura de KML, filtros, copia local y herramienta completa con red simulada
 python plugin/qgis_claude_agent/tests/test_animation.py
 ```

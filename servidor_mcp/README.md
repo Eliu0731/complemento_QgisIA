@@ -1,6 +1,6 @@
 # rd-datos-mcp: herramientas de datos del complemento, sin QGIS
 
-Servidor MCP (stdio) que reutiliza la lógica pura de `qgis_claude_agent` (`geodata`, `datagua_core`, `iearth_core`).
+Servidor MCP (stdio) que reutiliza la lógica pura de `qgis_claude_agent` (`geodata`, `datagua_core`, `iearth_core`, `sigeo_core`, `soilgrids_core`).
 Devuelve **GeoJSON en disco** (carpeta `RD_DATOS_DIR`, por defecto `~/rd_datos_mcp`), así que sirve a cualquier GIS.
 
 | Herramienta | Qué hace | Red |
@@ -9,6 +9,9 @@ Devuelve **GeoJSON en disco** (carpeta `RD_DATOS_DIR`, por defecto `~/rd_datos_m
 | `datagua_plataformas` | Las 4 plataformas de DATAGUA y cuáles se pueden descargar | no |
 | `datagua_descargar` | KML público de Google My Maps → GeoJSON (`estaciones`, `curvas_idf`), filtros `bbox` y `carpetas`, copia local de 7 días | google.com |
 | `geonames_buscar` | Nombres de GeoNames por país (pueblos, montañas, ríos…) → GeoJSON de puntos | download.geonames.org |
+| `sigeo_capas` | Capas del servicio ArcGIS público del SIGEO RD (sin login del visor) | arcgis.ambiente.gob.do |
+| `sigeo_descargar` | Una capa del SIGEO RD → GeoJSON, filtros `bbox` y `where` | arcgis.ambiente.gob.do |
+| `soilgrids_descargar` | Arena/limo/arcilla de SoilGrids 2.0 → GeoTIFF en g/kg (÷10 = %; 0 = sin dato) | maps.isric.org |
 | `iearth_catalogo` | Años disponibles de un dato de iEarth (13 = GAIA) | data-starcloud.pcl.ac.cn |
 | `iearth_buscar` | Mosaicos que cubren tu región y años; lista de los que faltan | data-starcloud.pcl.ac.cn |
 

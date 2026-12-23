@@ -134,4 +134,46 @@ for url in ("http://www.google.com/x", "https://localhost/x", "https://127.0.0.1
     except _red.RedError: pass
     else: raise AssertionError("debia bloquear " + url)
 print("5 OK red: http, local, credenciales y anfitriones no permitidos bloqueados")
+
+# 6 SIGEO RD y SoilGrids (red simulada)
+from urllib.parse import urlparse, parse_qs
+INFO = {"capabilities": "Query,Map,Data", "maxRecordCount": 2, "layers": [
+    {"id": 1, "name": "Provincias", "type": "Feature Layer", "geometryType": "esriGeometryPolygon"},
+    {"id": 13, "name": "Areas_Protegidas", "type": "Feature Layer", "geometryType": "esriGeometryPolygon"}]}
+FEAT = lambda n: {"type": "Feature", "id": n, "geometry": {"type": "Polygon", "coordinates": [[[-71, 18], [-70.9, 18], [-70.9, 18.1], [-71, 18]]]}, "properties": {"OBJECTID": n, "NOMBRE": "Area %d" % n}}
+ESTADO = {"total": 3, "xml": False}
+def sigeo_resp(url):
+    q = parse_qs(urlparse(url).query)
+    if urlparse(url).path.endswith("/MapServer"): return json.dumps(INFO).encode()
+    if q.get("returnCountOnly"): return json.dumps({"count": ESTADO["total"]}).encode()
+    off, tam = int(q["resultOffset"][0]), int(q["resultRecordCount"][0])
+    filas = [FEAT(n) for n in range(1, ESTADO["total"] + 1)][off:off + tam]
+    return json.dumps({"type": "FeatureCollection", "features": filas, "exceededTransferLimit": off + tam < ESTADO["total"]}).encode()
+def pedir_sg(url, hosts, max_mb=50, timeout=120, headers=None, cuerpo=None, a_archivo=None):
+    LLAMADAS.append((url, cuerpo))
+    host = urlparse(url).netloc
+    assert host in hosts, (host, hosts)
+    if host == "arcgis.ambiente.gob.do":
+        return sigeo_resp(url)
+    assert host == "maps.isric.org"
+    datos = b"<ServiceExceptionReport>boom</ServiceExceptionReport>" if ESTADO["xml"] else b"II*\x00" + b"\x00" * 60
+    open(a_archivo, "wb").write(datos); return a_archivo
+h._red.pedir = pedir_sg
+LLAMADAS.clear()
+c = h.sigeo_capas(); assert [x["id"] for x in c["capas"]] == [1, 13] and "Ministerio" in c["cita"]
+LLAMADAS.clear()
+r = h.sigeo_descargar("areas protegidas", bbox=[-71.7, 17.7, -70.9, 18.4], where="NOMBRE like 'A%'")
+assert r["entidades"] == 3 and r["id_servicio"] == 13 and len(LLAMADAS) == 4 and "resultOffset=2" in LLAMADAS[3][0]
+gj = json.load(open(r["archivo"], encoding="utf-8")); assert len(gj["features"]) == 3
+lanza(h.sigeo_descargar, "no hay una capa", "volcanes"); lanza(h.sigeo_descargar, "where", "1", where="1=1; drop")
+ESTADO["total"] = 0; lanza(h.sigeo_descargar, "no tiene registros", "Provincias")
+ESTADO["total"] = 25000; lanza(h.sigeo_descargar, "acota", "Provincias"); ESTADO["total"] = 3
+LLAMADAS.clear()
+r = h.soilgrids_descargar([-71.7, 17.7, -70.9, 18.4], profundidades=["0-5cm"])
+assert [a["variable"] for a in r["archivos"]] == ["clay", "sand", "silt"] and all(os.path.isfile(a["archivo"]) for a in r["archivos"]) and "CC BY 4.0" in r["cita"] and len(LLAMADAS) == 3
+assert parse_qs(urlparse(LLAMADAS[0][0]).query)["COVERAGEID"] == ["clay_0-5cm_mean"]
+lanza(h.soilgrids_descargar, "demasiado grande", [-80, 10, -70, 20]); lanza(h.soilgrids_descargar, "no valida", [-71.7, 17.7, -70.9, 18.4], variables=["roca"])
+ESTADO["xml"] = True; lanza(h.soilgrids_descargar, "no devolvio un geotiff", [-71.7, 17.7, -70.9, 18.4]); ESTADO["xml"] = False
+assert not os.path.exists(os.path.join(TMP, "soilgrids", "x")) and not [f for f in os.listdir(os.path.join(TMP, "soilgrids")) if "boom" in f]
+print("6 OK sigeo_rd y soilgrids: paginas, filtros, errores, GeoTIFF invalido")
 print("ALL PASSED (servidor_mcp)")

@@ -7,11 +7,11 @@ import os
 import sys
 
 try:
-    from qgis_claude_agent import datagua_core, geodata, iearth_core  # noqa: F401
+    from qgis_claude_agent import datagua_core, geodata, iearth_core, sigeo_core, soilgrids_core  # noqa: F401
 except ImportError:
     _plugin = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "plugin"))
     sys.path.insert(0, _plugin)
-    from qgis_claude_agent import datagua_core, geodata, iearth_core  # noqa: F401,E402
+    from qgis_claude_agent import datagua_core, geodata, iearth_core, sigeo_core, soilgrids_core  # noqa: F401,E402
 
 USER_AGENT = "rd-datos-mcp/0.1 (+https://github.com/Eliu0731/complemento_qgisia; uso interactivo de un analista)"
 

@@ -16,7 +16,7 @@ async def main():
             await s.initialize()
             tools = (await s.list_tools()).tools
             nombres = sorted(t.name for t in tools)
-            assert nombres == ["datagua_descargar", "datagua_plataformas", "fuentes_buscar", "geonames_buscar", "iearth_buscar", "iearth_catalogo"], nombres
+            assert nombres == ["datagua_descargar", "datagua_plataformas", "fuentes_buscar", "geonames_buscar", "iearth_buscar", "iearth_catalogo", "sigeo_capas", "sigeo_descargar", "soilgrids_descargar"], nombres
             esquema = {t.name: (getattr(t, 'input_schema', None) or t.inputSchema) for t in tools}
             assert esquema["iearth_buscar"]["required"] == ["bbox", "anios"], esquema["iearth_buscar"]
             assert "capa" in esquema["datagua_descargar"]["required"]

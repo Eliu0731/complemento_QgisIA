@@ -80,7 +80,7 @@ settings.set_option("read_only", True); t, e = call({"action": "descargar", "bbo
 settings.set_option("network_tools", False); t, e = call({"action": "descargar", "bbox": B}); assert e; settings.set_option("network_tools", True)
 for args, text in (({"action": "volar"}, "action debe ser"), ({"action": "descargar"}, "region"), ({"action": "descargar", "bbox": [-80, 10, -70, 20]}, "demasiado grande"),
                    ({"action": "descargar", "bbox": B, "variables": ["roca"]}, "no valida"), ({"action": "descargar", "bbox": B, "profundidades": ["0-10cm"]}, "no valida"),
-                   ({"action": "descargar", "bbox": B, "estadistico": "media"}, "no valido"), ({"action": "textura", "bbox": B, "estadistico": "uncertainty"}, "uncertainty"),
+                   ({"action": "descargar", "bbox": B, "estadistico": "media"}, "no valido"), ({"action": "textura", "bbox": B, "estadistico": "uncertainty"}, "no valido"),
                    ({"action": "textura", "bbox": B, "rangos_k": [{"max": 1, "etiqueta": "a"}]}, "k_por_textura"), ({"action": "textura", "bbox": B, "k_por_textura": {"roca": 1}}, "desconocida"),
                    ({"action": "textura", "bbox": B, "profundidades": ["0-5cm", "5-15cm", "15-30cm", "30-60cm"]}, "demasiadas")):
     t, e = call(args); assert e and text in t.lower(), (args, t)

@@ -54,7 +54,7 @@ p = sc.plan({"variables": ["clay"]}, "textura", [-71.7, 17.7, -70.9, 18.4])
 assert [j["var"] for j in p["jobs"]] == ["clay", "sand", "silt"], "textura ignora variables y pide las tres"
 raises(sc.plan, "region", {}, "descargar", None)
 raises(sc.plan, "maximo", {"profundidades": list(sc.PROFUNDIDADES), "variables": ["clay", "sand", "silt"]}, "descargar", [-71.7, 17.7, -70.9, 18.4])
-raises(sc.plan, "uncertainty", {"estadistico": "uncertainty"}, "textura", [-71.7, 17.7, -70.9, 18.4])
+raises(sc.plan, "no valido", {"estadistico": "uncertainty"}, "textura", [-71.7, 17.7, -70.9, 18.4])
 raises(sc.plan, "k_por_textura", {"rangos_k": [{"max": 1, "etiqueta": "a"}]}, "textura", [-71.7, 17.7, -70.9, 18.4])
 
 # 6. URL del WCS (la misma forma que se probo contra maps.isric.org)
@@ -71,4 +71,17 @@ assert [sc.range_index(v, r) for v in (0.5, 1, 1.01, 5, 99)] == [1, 1, 2, 2, 3]
 raises(sc.clean_ranges, "orden creciente", [{"max": 5, "etiqueta": "a"}, {"max": 1, "etiqueta": "b"}])
 raises(sc.clean_ranges, "ultimo", [{"max": None, "etiqueta": "a"}, {"max": 1, "etiqueta": "b"}])
 raises(sc.clean_ranges, "etiqueta", [{"max": 1}])
+# 8. funciones numpy puras (las usan QGIS, el servidor MCP y ArcGIS Pro)
+cl = np.array([[400, 0, 100]], dtype="int16"); sa = np.array([[300, 0, 800]], dtype="int16"); si = np.array([[300, 0, 100]], dtype="int16")
+p = sc.pct_arrays({"clay": cl, "sand": sa, "silt": si})
+assert p["clay"].dtype == np.float32 and p["clay"].tolist() == [[40.0, sc.NODATA_PCT, 10.0]] and p["sand"].tolist() == [[30.0, sc.NODATA_PCT, 80.0]]
+p1 = sc.pct_arrays({"clay": np.array([[0, 250]], dtype="int16")}); assert p1["clay"].tolist() == [[sc.NODATA_PCT, 25.0]], "una sola variable: el 0 es sin dato"
+raises(sc.pct_arrays, "mismo tamano", {"clay": cl, "sand": np.zeros((2, 2), dtype="int16")})
+cls, counts = sc.texture_array(sa, si, cl)
+assert cls.tolist() == [[12, 0, 3]] and counts["Arcilla"] == 1 and counts["Franco arenoso"] == 1 and sum(counts.values()) == 2
+raises(sc.texture_array, "mismo tamano", sa, si, np.zeros((2, 2)))
+k, rc, cnt = sc.k_arrays(cls, {12: 2.0, 3: 6.0}, sc.clean_ranges([{"max": 3, "etiqueta": "baja"}, {"max": None, "etiqueta": "alta"}]))
+assert k.tolist() == [[2.0, sc.NODATA_PCT, 6.0]] and rc.tolist() == [[1, 0, 2]] and cnt == {"baja": 1, "alta": 1}
+k2, rc2, cnt2 = sc.k_arrays(cls, {12: 2.0}, []); assert rc2 is None and cnt2 is None and k2.tolist() == [[2.0, sc.NODATA_PCT, sc.NODATA_PCT]]
+assert sc.k_class_colors(3)[1] == (215, 48, 39) and sc.k_class_colors(3)[3] == (69, 117, 180) and len(sc.k_class_colors(1)) == 1
 print("soilgrids_core: ALL PASSED")

@@ -1,0 +1,303 @@
+"""Prueba de RD_Datos.pyt con un arcpy FALSO (no hay ArcGIS Pro aqui): parametros, validaciones y flujo de execute con red y rasters simulados.
+Lo que NO prueba: el comportamiento real de arcpy (JSON To Features, NumPyArrayToRaster, simbologia...). Eso hay que verlo en Pro."""
+import importlib.machinery
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import types
+
+import numpy as np
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.dirname(AQUI)
+TMP = tempfile.mkdtemp()
+os.environ["RD_DATOS_DIR"] = TMP
+
+# ---------------------------------------------------------------- arcpy falso
+REG = {"rasters": {}, "clases": [], "llamadas": []}
+
+
+class Filtro:
+    type = "ValueList"
+    list = []
+
+
+class Parameter:
+    def __init__(self, displayName, name, datatype, parameterType, direction):
+        self.displayName, self.name, self.datatype, self.parameterType, self.direction = displayName, name, datatype, parameterType, direction
+        self.filter, self.multiValue, self.value, self.err = Filtro(), False, None, None
+
+    @property
+    def valueAsText(self):
+        if self.value is None:
+            return None
+        return ";".join(map(str, self.value)) if isinstance(self.value, (list, tuple)) else str(self.value)
+
+    def setErrorMessage(self, m):
+        self.err = m
+
+
+class SR:
+    def __init__(self, code=0, name="Unknown"):
+        self.factoryCode, self.name = code, name
+
+
+class Ext:
+    def __init__(self, xmin, ymin, xmax, ymax, sr=None):
+        self.XMin, self.YMin, self.XMax, self.YMax = xmin, ymin, xmax, ymax
+        self.spatialReference = sr
+        self.polygon = types.SimpleNamespace(projectAs=lambda s: types.SimpleNamespace(extent=Ext(xmin / 1e5 - 70, ymin / 1e5 + 10, xmax / 1e5 - 70, ymax / 1e5 + 10)))
+
+
+class Point:
+    def __init__(self, x, y):
+        self.X, self.Y = x, y
+
+
+class RasterF:
+    def __init__(self, ruta):
+        self.ruta = ruta
+        self.extent = types.SimpleNamespace(XMin=-71.7, YMin=17.7)
+        self.meanCellWidth = self.meanCellHeight = 0.0022
+
+
+class Salvable:
+    def __init__(self, arr):
+        self.arr = arr
+
+    def save(self, ruta):
+        REG["rasters"][ruta] = self.arr
+
+
+def _crea_nombre(n, espacio):
+    return os.path.join(espacio, n)
+
+
+def _json_to_features(ruta, destino, geom):
+    with open(ruta, encoding="utf-8") as fh:
+        d = json.load(fh)
+    REG["llamadas"].append(("JSONToFeatures", os.path.basename(destino), geom, len(d["features"]), sorted(d["features"][0]["properties"])))
+    REG.setdefault("fc", {})[destino] = len(d["features"])
+
+
+class Cursor:
+    def __init__(self, ruta, campos):
+        self.filas = [[v, ""] for v in sorted(set(int(x) for x in np.unique(REG["rasters"][ruta])))]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        REG["clases"].append([tuple(f) for f in self.filas])
+
+    def __iter__(self):
+        return iter(self.filas)
+
+    def updateRow(self, f):
+        pass
+
+
+arcpy = types.ModuleType("arcpy")
+arcpy.Parameter = Parameter
+arcpy.SpatialReference = lambda c=0: SR(c, "GCS_WGS_1984" if c == 4326 else "Unknown")
+arcpy.env = types.SimpleNamespace(scratchFolder=TMP)
+arcpy.Point = Point
+arcpy.Raster = RasterF
+arcpy.RasterToNumPyArray = lambda r: REG["rasters"][r.ruta]
+arcpy.NumPyArrayToRaster = lambda arr, esq, ancho, alto, nd=None: Salvable(arr)
+arcpy.CreateUniqueName = _crea_nombre
+arcpy.Describe = lambda d: types.SimpleNamespace(spatialReference=SR(4326, "GCS_WGS_1984"))
+arcpy.ListFields = lambda d: [types.SimpleNamespace(name="Value")]
+arcpy.conversion = types.SimpleNamespace(JSONToFeatures=_json_to_features)
+arcpy.management = types.SimpleNamespace(GetCount=lambda d: [str(REG["fc"][d])], DefineProjection=lambda *a: None, BuildRasterAttributeTable=lambda *a: None,
+                                         AddField=lambda *a, **k: None)
+arcpy.da = types.SimpleNamespace(UpdateCursor=Cursor)
+arcpy.mp = types.SimpleNamespace(ArcGISProject=lambda x: (_ for _ in ()).throw(RuntimeError("sin proyecto")))
+sys.modules["arcpy"] = arcpy
+
+# ---------------------------------------------------------------- cargar el .pyt
+ruta_pyt = os.path.join(RAIZ, "RD_Datos.pyt")
+loader = importlib.machinery.SourceFileLoader("RD_Datos", ruta_pyt)
+spec = importlib.util.spec_from_loader("RD_Datos", loader)
+pyt = importlib.util.module_from_spec(spec)
+loader.exec_module(pyt)
+h = pyt.h
+
+
+class Msg:
+    def __init__(self):
+        self.m, self.w, self.e = [], [], []
+
+    def addMessage(self, t):
+        self.m.append(t)
+
+    def addWarningMessage(self, t):
+        self.w.append(t)
+
+    def addErrorMessage(self, t):
+        self.e.append(t)
+
+
+def geojson(nombre, feats):
+    ruta = os.path.join(TMP, nombre)
+    with open(ruta, "w", encoding="utf-8") as fh:
+        json.dump({"type": "FeatureCollection", "features": feats}, fh)
+    return ruta
+
+
+def pt(x, y, **p):
+    return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [x, y]}, "properties": p}
+
+
+def pol(**p):
+    return {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}, "properties": p}
+
+
+def params(tool):
+    ps = tool.getParameterInfo()
+    return ps, {p.name: p for p in ps}
+
+
+tb = pyt.Toolbox()
+assert [t.__name__ for t in tb.tools] == ["SigeoCapas", "SigeoRD", "Datagua", "GeoNames", "SoilGrids", "IearthBuscar"]
+for T in tb.tools:
+    t = T()
+    assert t.label and t.description and t.canRunInBackground is False and t.isLicensed()
+    ps, _ = params(t)
+    assert len({p.name for p in ps}) == len(ps)
+    for p in ps:
+        assert p.direction in ("Input", "Output") and p.parameterType in ("Required", "Optional")
+print("1 OK caja y parametros")
+
+# ---------------------------------------------------------------- extension -> bbox
+assert pyt.ea.extent_a_bbox(None) is None
+e = Ext(-71.7, 17.7, -70.9, 18.4, SR(4326, "GCS_WGS_1984"))
+assert pyt.ea.extent_a_bbox(e) == [-71.7, 17.7, -70.9, 18.4]
+e2 = Ext(100000, 200000, 180000, 270000, SR(32619, "WGS_1984_UTM_Zone_19N"))
+b = pyt.ea.extent_a_bbox(e2)
+assert b == [-69.0, 12.0, -68.2, 12.7], b   # el falso proyecta con una formula fija: se comprueba que se llamo a projectAs
+print("2 OK extension -> bbox")
+
+# ---------------------------------------------------------------- SIGEO
+sig = pyt.SigeoRD()
+ps, p = params(sig)
+p["capa"].value, p["region"].value, p["salida"].value = "Areas_Protegidas", e, os.path.join(TMP, "x.gdb", "areas")
+arch = geojson("sig.geojson", [pol(nombre="A", ha=10), pol(nombre="B", ha=None)])
+vistos = {}
+h.sigeo_descargar = lambda capa, bbox=None, where="", campos=None: vistos.update(capa=capa, bbox=bbox, where=where) or {
+    "capa": "SIGEO RD - Areas_Protegidas", "entidades": 2, "entidades_con_el_filtro": 2, "archivo": arch, "cita": "Ministerio"}
+m = Msg(); sig.execute(ps, m)
+assert vistos == {"capa": "Areas_Protegidas", "bbox": [-71.7, 17.7, -70.9, 18.4], "where": ""}, vistos
+ll = REG["llamadas"][-1]
+assert ll[0] == "JSONToFeatures" and ll[2] == "POLYGON" and ll[3] == 2 and "ha" in ll[4], ll
+assert any("2 entidades" in x for x in m.m) and any("Fuente" in x for x in m.m) and not m.w and not m.e
+h.sigeo_descargar = lambda *a, **k: (_ for _ in ()).throw(h.HerramientaError("La capa X no tiene registros"))
+m = Msg()
+try:
+    sig.execute(ps, m); raise SystemExit("debia fallar")
+except RuntimeError as exc:
+    assert "no tiene registros" in str(exc) and m.e == [str(exc)]
+h.sigeo_capas = lambda: {"capas": [{"id": 13, "nombre": "Areas_Protegidas", "geometria": "Polygon"}], "registros_por_consulta": 2000, "nota": "Servicio publico", "cita": "Min"}
+m = Msg(); pyt.SigeoCapas().execute([], m)
+assert any("13  Areas_Protegidas" in x for x in m.m)
+print("3 OK SIGEO")
+
+# ---------------------------------------------------------------- DATAGUA
+dg = pyt.Datagua()
+ps, p = params(dg)
+a1, a2 = geojson("d1.geojson", [pt(-70, 18, nombre="E1", cuenca="Yaque")]), geojson("d2.geojson", [pt(-70.1, 18.1, nombre="E2", tipo="IDF"), pt(-70.2, 18.2, nombre="E3", tipo=None)])
+h.datagua_descargar = lambda capa, bbox=None, carpetas=None, actualizar=False: {
+    "mapa": "Estaciones", "origen": "copia local", "cita": "DATAGUA",
+    "capas": [{"capa": "DATAGUA - Estaciones (puntos)", "archivo": a1}, {"capa": "DATAGUA - IDF (puntos)", "archivo": a2}]}
+p["espacio"].value = os.path.join(TMP, "salida.gdb"); p["prefijo"].value = "dg"
+m = Msg(); dg.updateMessages(ps); assert p["espacio"].err is None
+dg.execute(ps, m)
+destinos = [x for x in REG["fc"] if "dg_" in x]
+assert len(destinos) == 2 and all(os.path.dirname(x) == p["espacio"].value for x in destinos), destinos
+p["espacio"].value = os.path.join(TMP, "carpeta"); dg.updateMessages(ps); assert "geodatabase" in p["espacio"].err
+print("4 OK DATAGUA")
+
+# ---------------------------------------------------------------- GeoNames
+gn = pyt.GeoNames()
+ps, p = params(gn)
+g1 = geojson("gn.geojson", [pt(-70.5, 18.5, nombre="Pico Duarte", codigo="MT"), pt(-70.6, 18.6, nombre="Loma X", codigo="MT")])
+args = {}
+h.geonames_buscar = lambda **k: args.update(k) or {"coincidencias_totales": 2, "archivo": g1, "aviso": None}
+p["clase"].value, p["salida"].value = "T", os.path.join(TMP, "g.gdb", "picos")
+m = Msg(); gn.execute(ps, m)
+assert args["pais"] == "DO" and args["clase"] == "T" and args["bbox"] is None and args["limite"] == 500 and args["poblacion_min"] == 0, args
+h.geonames_buscar = lambda **k: {"coincidencias_totales": 0, "aviso": "Sin coincidencias"}
+m = Msg()
+try:
+    gn.execute(ps, m); raise SystemExit("debia fallar")
+except RuntimeError:
+    assert m.w == ["Sin coincidencias"]
+print("5 OK GeoNames")
+
+# ---------------------------------------------------------------- SoilGrids
+sg_t = pyt.SoilGrids()
+ps, p = params(sg_t)
+assert p["profundidades"].multiValue and p["profundidades"].filter.list == list(pyt.sc.PROFUNDIDADES)
+p["region"].value = e; sg_t.updateMessages(ps); assert p["region"].err is None
+grande = Ext(-75, 15, -65, 22, SR(4326, "GCS_WGS_1984")); p["region"].value = grande; sg_t.updateMessages(ps); assert "demasiado grande" in p["region"].err
+p["region"].value = None; sg_t.updateMessages(ps); assert p["region"].err
+p["region"].value = e
+p["rangos_k"].value = "2:Baja; :Alta"; sg_t.updateMessages(ps); assert "tabla de K" in p["rangos_k"].err
+p["rangos_k"].value = None; p["rangos_k"].err = None
+
+forma = (6, 8)
+sand, silt, clay = (np.full(forma, v, dtype="int16") for v in (400, 300, 300))     # franco arcilloso? (clay 30, sand 40, silt 30)
+clay[0, :] = 400; sand[0, :] = 300; silt[0, :] = 300                                  # arcilla franca/ arcilla segun reglas
+sand[5, 7] = clay[5, 7] = silt[5, 7] = 0                                              # sin dato
+rutas = {}
+for var, arr in (("sand", sand), ("silt", silt), ("clay", clay)):
+    rr = os.path.join(TMP, "%s_g.tif" % var); REG["rasters"][rr] = arr; rutas[var] = rr
+h.soilgrids_descargar = lambda bbox, variables=None, profundidades=None, estadistico="mean": {
+    "archivos": [{"variable": v, "profundidad": profundidades[0], "estadistico": estadistico, "archivo": rutas[v]} for v in variables], "cita": "ISRIC"}
+p["modo"].value = "Arena, limo y arcilla (%)"; p["profundidades"].value = ["0-5cm"]
+p["espacio"].value = os.path.join(TMP, "s.gdb"); p["prefijo"].value = "SG"
+REG["rasters"] = {k: v for k, v in REG["rasters"].items() if k in rutas.values()}
+m = Msg(); sg_t.execute(ps, m)
+salidas = [k for k in REG["rasters"] if k not in rutas.values()]
+assert len(salidas) == 3 and all("pct" in k for k in salidas), salidas
+arena = [REG["rasters"][k] for k in salidas if "arena" in k][0]
+assert arena.dtype == np.float32 and abs(float(arena[1, 0]) - 40.0) < 1e-4 and float(arena[5, 7]) == -9999 and not m.e
+# texturas + K
+p["modo"].value = "Clases de textura USDA"
+p["tabla_k"].value = "clay=0.06; clay loam=0.2"; p["rangos_k"].value = "0.1:Baja; :Alta"
+REG["rasters"] = {k: v for k, v in REG["rasters"].items() if k in rutas.values()}; REG["clases"].clear()
+m = Msg(); sg_t.execute(ps, m)
+nuevos = [k for k in REG["rasters"] if k not in rutas.values()]
+tex = [k for k in nuevos if "textura_USDA" in k][0]
+cls = REG["rasters"][tex]
+assert cls.dtype == np.uint8 and cls[5, 7] == 0 and (cls[1:, :7] != 0).all(), cls
+kk = [k for k in nuevos if k.endswith("K_cm_h_0_5cm") or "K_cm_h" in k]
+assert kk and len(REG["clases"]) == 2 and not m.e, (kk, len(REG["clases"]))
+assert any("pixeles por clase" in x for x in m.m) and any("cita su fuente" in x for x in m.m)
+print("6 OK SoilGrids (clases presentes: %s)" % sorted(set(int(v) for v in np.unique(cls))))
+# errores esperados
+p["tabla_k"].value = "arcilla_inventada=3"
+m = Msg()
+try:
+    sg_t.execute(ps, m); raise SystemExit("debia fallar")
+except RuntimeError:
+    assert m.e
+p["tabla_k"].value = None; p["rangos_k"].value = "0.1:Baja"
+m = Msg()
+try:
+    sg_t.execute(ps, m); raise SystemExit("debia fallar")
+except RuntimeError as exc:
+    assert "tabla de K" in str(exc)
+print("7 OK errores esperados")
+
+# ---------------------------------------------------------------- iEarth
+ie_t = pyt.IearthBuscar()
+ps, p = params(ie_t)
+p["region"].value = e; p["anios"].value = "2000;2012;2024"
+vis = {}
+h.iearth_buscar = lambda bbox, anios, id=None, carpeta="": vis.update(bbox=bbox, anios=anios) or {"mosaicos_totales": 3, "faltan_por_descargar": 3, "tamano_total_mb": 30.5, "cita": "iEarth"}
+m = Msg(); ie_t.execute(ps, m)
+assert vis["anios"] == ["2000", "2012", "2024"] and any("30.5" in x for x in m.m)
+print("ALL PASSED")

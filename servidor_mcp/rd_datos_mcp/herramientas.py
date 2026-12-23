@@ -10,8 +10,10 @@ import zipfile
 from collections import Counter
 
 from . import _red
-from ._nucleo import carpeta_datos, datagua_core as dg, geodata, iearth_core as ie
+from ._nucleo import carpeta_datos, datagua_core as dg, geodata, iearth_core as ie, sigeo_core as sg, soilgrids_core as sc
 
+HOSTS_SIGEO = {sg.HOST}
+HOSTS_SOILGRIDS = {sc.HOST}
 HOSTS_KML = {"www.google.com", "google.com", "mymaps.googleusercontent.com", "www.googleusercontent.com"}
 
 
@@ -165,6 +167,98 @@ def geonames_buscar(pais="DO", consulta="", clase="", codigo="", admin1="", pobl
     if total > len(hallados):
         out["aviso"] = "Hay mas coincidencias que las devueltas: sube 'limite' (tope 20000) o acota por clase, codigo, admin1 o bbox."
     return out
+
+
+# ============================================================ SIGEO RD (servicio ArcGIS publico del Ministerio de Medio Ambiente)
+def _sg_json(datos):
+    try:
+        return json.loads(datos.decode("utf-8", "replace"))
+    except ValueError:
+        raise HerramientaError("SIGEO RD: el servidor no devolvio JSON (puede estar en mantenimiento).")
+
+
+def _sg_info():
+    try:
+        return sg.parse_info(_sg_json(_red.pedir(sg.service_url("", {"f": "json"}), HOSTS_SIGEO, max_mb=2, timeout=60, headers={"Accept": "application/json"})))
+    except (sg.SigeoError, _red.RedError) as exc:
+        raise HerramientaError("SIGEO RD: %s" % exc)
+
+
+def sigeo_capas():
+    """Lista las capas del servicio ArcGIS publico del SIGEO RD (Ministerio de Medio Ambiente). No usa el login del visor."""
+    info = _sg_info()
+    return {"servicio": sg.BASE, "visor": sg.VISOR, "capas": info["capas"], "registros_por_consulta": info["max_registros"],
+            "nota": "Servicio publico (sin token). Las demas capas del visor (cuencas, aves, regiones...) exigen sesion en la web: pideselas al Ministerio.", "cita": sg.CITA}
+
+
+def sigeo_descargar(capa, bbox=None, where="", campos=None):
+    """Descarga una capa del SIGEO RD como GeoJSON (EPSG:4326, paginado) con filtro por zona (bbox) y/o atributos (where)."""
+    bbox = _bbox(bbox)
+    try:
+        sg.clean_where(where)
+        sg.clean_fields(campos)
+        info = _sg_info()
+        capa_ = sg.find_layer(info["capas"], capa)
+    except sg.SigeoError as exc:
+        raise HerramientaError(str(exc))
+    try:
+        total = sg.parse_count(_sg_json(_red.pedir(sg.count_url(capa_["id"], where, bbox), HOSTS_SIGEO, max_mb=1, timeout=60, headers={"Accept": "application/json"})))
+    except (sg.SigeoError, _red.RedError) as exc:
+        raise HerramientaError("SIGEO RD: %s" % exc)
+    if total == 0:
+        raise HerramientaError("La capa %s no tiene registros con ese filtro." % capa_["nombre"])
+    if total > sg.MAX_FEATURES:
+        raise HerramientaError("La capa %s tiene %d registros con ese filtro (maximo %d): acota con bbox o where." % (capa_["nombre"], total, sg.MAX_FEATURES))
+    feats, tam = [], max(1, min(info["max_registros"], 2000))
+    try:
+        while len(feats) < total:
+            pagina, mas = sg.parse_page(_sg_json(_red.pedir(sg.page_url(capa_["id"], where, bbox, campos, len(feats), tam), HOSTS_SIGEO,
+                                                             max_mb=sg.MAX_PAGE_BYTES // 1_000_000, timeout=180, headers={"Accept": "application/json"})))
+            feats += pagina
+            if not pagina or not mas:
+                break
+    except (sg.SigeoError, _red.RedError) as exc:
+        raise HerramientaError("SIGEO RD: %s" % exc)
+    if not feats:
+        raise HerramientaError("El servidor no devolvio entidades para %s." % capa_["nombre"])
+    ruta = sg.write_geojson(os.path.join(carpeta_datos("sigeo_rd"), "sigeo_%s_%s.geojson" % (geodata.safe_filename(capa_["nombre"], "capa")[:50], time.strftime("%Y%m%d_%H%M%S"))), feats)
+    props = feats[0].get("properties") or {}
+    out = {"capa": capa_["nombre"], "id_servicio": capa_["id"], "geometria": capa_["geometria"], "entidades": len(feats), "entidades_con_el_filtro": total, "archivo": ruta,
+           "campos": list(props.keys())[:30], "filtro": {"bbox": bbox, "where": sg.clean_where(where) if where else None}, "cita": sg.CITA}
+    if len(feats) < total:
+        out["aviso"] = "Se recibieron %d de %d registros." % (len(feats), total)
+    return out
+
+
+# ============================================================ SoilGrids (ISRIC): GeoTIFF en g/kg por el WCS abierto
+def soilgrids_descargar(bbox, variables=None, profundidades=None, estadistico="mean"):
+    """Descarga arena/limo/arcilla de SoilGrids 2.0 (250 m, CC BY 4.0) como GeoTIFF en g/kg (dividir entre 10 = %; el 0 es sin dato)."""
+    region = _bbox(bbox)
+    try:
+        plan = sc.plan({"variables": variables, "profundidades": profundidades, "estadistico": estadistico}, "descargar", region)
+    except sc.SoilgridsError as exc:
+        raise HerramientaError(str(exc))
+    base = carpeta_datos("soilgrids")
+    sello = time.strftime("%Y%m%d_%H%M%S")
+    archivos = []
+    for j in plan["jobs"]:
+        ruta = sc.free_name(base, sc.stem(j, plan["bbox"], sello) + "_gkg.tif")
+        try:
+            _red.pedir(sc.wcs_url(j["var"], j["coverage"], plan["bbox"]), HOSTS_SOILGRIDS, max_mb=80, timeout=600, headers={"Accept": "image/tiff, */*"}, a_archivo=ruta)
+        except _red.RedError as exc:
+            raise HerramientaError("SoilGrids: %s" % exc)
+        with open(ruta, "rb") as fh:
+            cabecera = fh.read(512)
+        if not geodata.looks_like_tiff(cabecera):
+            texto = cabecera.decode("utf-8", "replace").strip()[:300]
+            try:
+                os.remove(ruta)
+            except OSError:
+                pass
+            raise HerramientaError("ISRIC no devolvio un GeoTIFF para %s%s." % (j["coverage"], (": " + texto) if texto else ""))
+        archivos.append({"variable": j["var"], "profundidad": j["prof"], "estadistico": j["stat"], "cobertura": j["coverage"], "archivo": ruta, "bytes": os.path.getsize(ruta)})
+    return {"region": plan["bbox"], "archivos": archivos, "unidades": "g/kg (dividir entre 10 = %); el valor 0 es 'sin dato' (mar, agua, urbano)",
+            "nota": "Valores modelados a 250 m, no mediciones. Para %, clases de textura USDA y K usa el complemento de QGIS o la caja de herramientas de ArcGIS Pro.", "cita": sc.CITA}
 
 
 # ============================================================ iEarth (solo indice publico; la descarga la hace el usuario)
