@@ -20,6 +20,9 @@ from rd_datos_mcp import herramientas as h  # noqa: E402
 from rd_datos_mcp._nucleo import geodata, soilgrids_core as sc  # noqa: E402
 from rd_datos_pro import comun, entorno_arcpy as ea  # noqa: E402
 
+# nombres tal como los publica el servicio (verificados el 22-dic-2026); 'SIGEO RD: listar capas' muestra los actuales
+CAPAS_SIGEO = ["Areas_Protegidas", "Zonas_de_vida", "Provincias", "Lagunas", "Presas", "mangles", "mangles_coral", "arrecife", "dunas", "Estuarios", "inundaciones",
+               "Potencial_eolico", "Asoc_suelos", "Capacidad_Product", "reptiles"]
 ERRORES = (h.HerramientaError, comun.EntradaError, sc.SoilgridsError)
 
 
@@ -126,29 +129,64 @@ class SigeoCapas(_Base):
 
 class SigeoRD(_Base):
     def __init__(self):
-        self.label = "SIGEO RD: descargar capa"
-        self.description = ("Descarga una capa del servicio ArcGIS publico del SIGEO RD (Ministerio de Medio Ambiente y Recursos Naturales) como clase de entidades. "
+        self.label = "SIGEO RD: descargar capas"
+        self.description = ("Descarga una o varias capas del servicio ArcGIS publico del SIGEO RD (Ministerio de Medio Ambiente y Recursos Naturales), cada una como clase de entidades en la geodatabase, y las anade al mapa. "
                             "No usa el inicio de sesion del visor. Las capas que solo estan en el visor (cuencas, aves, regiones...) no estan disponibles: pidelas al Ministerio.")
 
     def getParameterInfo(self):
-        return [_param("capa", "Capa (nombre o id; mira la lista con 'SIGEO RD: listar capas')", "GPString", defecto="Areas_Protegidas"),
-                _param("region", "Region (extension)", "GPExtent", obligatorio=False),
-                _param("where", "Filtro por atributos (SQL de ArcGIS, opcional; p. ej. PROVINCI0 = 'Barahona')", "GPString", obligatorio=False),
-                _param("salida", "Clase de entidades de salida", "DEFeatureClass", direccion="Output")]
+        espacio = _param("espacio", "Geodatabase de salida", "DEWorkspace")
+        try:
+            espacio.value = arcpy.mp.ArcGISProject("CURRENT").defaultGeodatabase
+        except Exception:  # noqa: BLE001
+            pass
+        return [_param("capas", "Capas (marca una o varias)", "GPString", multiple=True, lista=CAPAS_SIGEO, defecto="Areas_Protegidas"),
+                _param("region", "Region (extension; vacia = todo el pais)", "GPExtent", obligatorio=False),
+                _param("where", "Filtro por atributos (SQL de ArcGIS, opcional; solo con una capa marcada)", "GPString", obligatorio=False),
+                espacio,
+                _param("prefijo", "Prefijo de los nombres", "GPString", obligatorio=False, defecto="sigeo")]
 
     def updateMessages(self, parametros):
         _validar_region(parametros[1])
+        if parametros[2].valueAsText and parametros[0].valueAsText and len(parametros[0].valueAsText.split(";")) > 1:
+            parametros[2].setErrorMessage("El filtro por atributos depende de los campos de cada capa: usalo con una sola capa marcada.")
+        ws = parametros[3].valueAsText
+        if ws and not ea.es_gdb(ws):
+            parametros[3].setErrorMessage("Elige una geodatabase (.gdb).")
 
     def execute(self, parametros, messages):
         p = _por_nombre(parametros)
 
         def trabajo():
+            capas = _lista(p, "capas")
+            where = _texto(p, "where")
+            if not capas:
+                raise comun.EntradaError("Marca al menos una capa.")
+            if where and len(capas) > 1:
+                raise comun.EntradaError("El filtro por atributos solo se puede usar con una capa.")
             bbox = ea.extent_a_bbox(p["region"].value)
-            res = h.sigeo_descargar(_texto(p, "capa"), bbox, _texto(p, "where"))
-            n = ea.geojson_a_clase(ea.leer_geojson(res["archivo"]), p["salida"].valueAsText, "sigeo_rd")
-            _informe(messages, "SIGEO RD: %d entidades de %s" % (n, res["capa"]), res, ["entidades_con_el_filtro", "aviso"])
-            if n != res["entidades"]:
-                messages.addWarningMessage("Se descargaron %d entidades pero la clase de salida tiene %d." % (res["entidades"], n))
+            espacio, prefijo = p["espacio"].valueAsText, _texto(p, "prefijo")
+            hechas, fallos, cita = 0, [], None
+            for capa in capas:
+                try:
+                    res = h.sigeo_descargar(capa, bbox, where)
+                    destino = ea.destino_unico(comun.nombre_salida(prefijo, capa), espacio)
+                    n = ea.geojson_a_clase(ea.leer_geojson(res["archivo"]), destino, "sigeo_rd")
+                except ERRORES as exc:
+                    fallos.append("%s: %s" % (capa, exc))
+                    messages.addWarningMessage(fallos[-1])
+                    continue
+                hechas, cita = hechas + 1, res.get("cita")
+                messages.addMessage("%s -> %s (%d entidades)" % (capa, destino, n))
+                if res.get("aviso"):
+                    messages.addWarningMessage(res["aviso"])
+                if n != res["entidades"]:
+                    messages.addWarningMessage("%s: se descargaron %d entidades pero la clase de salida tiene %d." % (capa, res["entidades"], n))
+                ea.agregar_al_mapa(destino)
+            if not hechas:
+                raise h.HerramientaError("No se pudo descargar ninguna capa. " + " | ".join(fallos))
+            messages.addMessage("SIGEO RD: %d de %d capas descargadas." % (hechas, len(capas)))
+            if cita:
+                messages.addMessage("Fuente: %s" % cita)
 
         _ejecutar(messages, trabajo)
 

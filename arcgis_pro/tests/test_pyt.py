@@ -183,22 +183,38 @@ print("2 OK extension -> bbox")
 # ---------------------------------------------------------------- SIGEO
 sig = pyt.SigeoRD()
 ps, p = params(sig)
-p["capa"].value, p["region"].value, p["salida"].value = "Areas_Protegidas", e, os.path.join(TMP, "x.gdb", "areas")
+assert p["capas"].multiValue and len(p["capas"].filter.list) == 15 and p["capas"].value == "Areas_Protegidas"
+p["capas"].value, p["region"].value = ["Areas_Protegidas", "Provincias", "dunas"], e
+p["espacio"].value = os.path.join(TMP, "x.gdb")
+sig.updateMessages(ps); assert not p["where"].err and not p["espacio"].err
 arch = geojson("sig.geojson", [pol(nombre="A", ha=10), pol(nombre="B", ha=None)])
-vistos = {}
-h.sigeo_descargar = lambda capa, bbox=None, where="", campos=None: vistos.update(capa=capa, bbox=bbox, where=where) or {
-    "capa": "SIGEO RD - Areas_Protegidas", "entidades": 2, "entidades_con_el_filtro": 2, "archivo": arch, "cita": "Ministerio"}
+vistos = []
+
+
+def falso(capa, bbox=None, where="", campos=None):
+    vistos.append((capa, bbox, where))
+    if capa == "dunas":
+        raise h.HerramientaError("La capa dunas no tiene registros con ese filtro.")
+    return {"capa": "SIGEO RD - " + capa, "entidades": 2, "archivo": arch, "cita": "Ministerio"}
+
+
+h.sigeo_descargar = falso
 m = Msg(); sig.execute(ps, m)
-assert vistos == {"capa": "Areas_Protegidas", "bbox": [-71.7, 17.7, -70.9, 18.4], "where": ""}, vistos
-ll = REG["llamadas"][-1]
-assert ll[0] == "JSONToFeatures" and ll[2] == "POLYGON" and ll[3] == 2 and "ha" in ll[4], ll
-assert any("2 entidades" in x for x in m.m) and any("Fuente" in x for x in m.m) and not m.w and not m.e
-h.sigeo_descargar = lambda *a, **k: (_ for _ in ()).throw(h.HerramientaError("La capa X no tiene registros"))
+assert [v[0] for v in vistos] == ["Areas_Protegidas", "Provincias", "dunas"] and vistos[0][1] == [-71.7, 17.7, -70.9, 18.4]
+assert [ll[1] for ll in REG["llamadas"][-2:]] == ["sigeo_Areas_Protegidas", "sigeo_Provincias"] and REG["llamadas"][-1][2] == "POLYGON"
+assert any("2 de 3 capas" in x for x in m.m) and len(m.w) == 1 and "dunas" in m.w[0] and not m.e
+p["where"].value = "ha > 1"; sig.updateMessages(ps); assert "una sola capa" in p["where"].err
 m = Msg()
 try:
     sig.execute(ps, m); raise SystemExit("debia fallar")
 except RuntimeError as exc:
-    assert "no tiene registros" in str(exc) and m.e == [str(exc)]
+    assert "una capa" in str(exc)
+p["where"].value, p["capas"].value = None, ["dunas"]
+m = Msg()
+try:
+    sig.execute(ps, m); raise SystemExit("debia fallar")
+except RuntimeError as exc:
+    assert "ninguna capa" in str(exc) and m.e == [str(exc)]
 h.sigeo_capas = lambda: {"capas": [{"id": 13, "nombre": "Areas_Protegidas", "geometria": "Polygon"}], "registros_por_consulta": 2000, "nota": "Servicio publico", "cita": "Min"}
 m = Msg(); pyt.SigeoCapas().execute([], m)
 assert any("13  Areas_Protegidas" in x for x in m.m)

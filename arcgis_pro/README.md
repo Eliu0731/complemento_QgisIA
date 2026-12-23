@@ -6,7 +6,7 @@ Usa el mismo núcleo (`sigeo_core`, `datagua_core`, `iearth_core`, `soilgrids_co
 | Herramienta | Qué hace |
 |---|---|
 | SIGEO RD: listar capas | Lista las capas del servicio ArcGIS público del SIGEO RD (Ministerio de Medio Ambiente). |
-| SIGEO RD: descargar capa | Una capa (nombre o id) → clase de entidades; filtro por región (extensión) y por atributos (SQL de ArcGIS). |
+| SIGEO RD: descargar capas | Marca una o varias capas → una clase de entidades por capa en la geodatabase, añadidas al mapa; filtro por región y, con una sola capa, por atributos. |
 | DATAGUA: estaciones y curvas IDF | KML público de DATAGUA → una clase de entidades por carpeta y tipo de geometría, en una geodatabase. |
 | GeoNames: buscar nombres | Pueblos, montañas, ríos… de un país → clase de puntos. La altura de GeoNames no se incluye: léela de un DEM. |
 | SoilGrids: textura del suelo | Arena, limo y arcilla (%) o clases de textura USDA (12) por profundidad; con una tabla de K que **tú** pongas, también K y su reclasificación. |
