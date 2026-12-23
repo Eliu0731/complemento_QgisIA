@@ -58,8 +58,11 @@ def escala_redonda(escala):
 def componer(op, avisar, advertir):
     """op: titulo, subtitulo, papel, extension (arcpy Extent o None), capa_encuadre, ubicacion_pais, ubicacion_local, autor, fuente,
     fecha, proyecto, codigo, logos (rutas), tabla, campos, formato ('PDF'|'PNG'|''), carpeta, gdb, rectangulo(extension, sr) -> ruta de clase."""
-    aprx = arcpy.mp.ArcGISProject("CURRENT")
-    mapa = aprx.activeMap or (aprx.listMaps() or [None])[0]
+    aprx = arcpy.mp.ArcGISProject(op.get("aprx") or "CURRENT")   # con ruta: proceso aparte (mcp_disenar.py)
+    mapas = aprx.listMaps()
+    if op.get("mapa"):
+        mapas = [m for m in mapas if m.name == op["mapa"]]
+    mapa = (None if op.get("mapa") else aprx.activeMap) or (mapas or [None])[0]
     if mapa is None:
         raise RuntimeError("El proyecto no tiene ningun mapa.")
     ancho, alto = PAPELES.get(op.get("papel") or "A3", PAPELES["A3"])
@@ -198,6 +201,8 @@ def componer(op, avisar, advertir):
             return ruta
 
         salida = paso("el archivo " + formato, exportar)
+    if op.get("aprx"):
+        aprx.save()
     avisar("Diseno creado: %s (abrelo desde Catalog > Layouts)" % nombre)
     if salida:
         avisar("Exportado a " + salida)

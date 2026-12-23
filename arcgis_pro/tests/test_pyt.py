@@ -545,4 +545,20 @@ for codigo in ("p.createLayout(1, 2, 'MILLIMETER')", "lyt.getDefinition('V3')"):
     except RuntimeError as exc:
         assert "componer_mapa" in str(exc)
 print("19 OK asistente compone mapa; disenos por codigo bloqueados")
+
+# servidor de disenos: compone sobre una copia del proyecto y no sale de la carpeta permitida
+import mcp_disenar
+os.environ["RD_CARPETA_PROYECTOS"] = TMP
+ruta = os.path.join(TMP, "Pruebas.aprx")
+open(ruta, "w").write("x")
+proyecto.defaultGeodatabase = os.path.join(TMP, "a.gdb")
+proyecto.save = lambda: creados.append("save")
+creados.clear()
+res = mcp_disenar.trabajo_componer({"aprx": ruta, "titulo": "Copia", "formato": "PNG"})
+assert res["proyecto_copia"] != ruta and os.path.exists(res["proyecto_copia"]) and "save" in creados, res
+try:
+    mcp_disenar.dentro(os.path.join(TMP, "..", "otro.aprx")); raise SystemExit("debia fallar")
+except ValueError:
+    pass
+print("20 OK servidor de disenos")
 print("ALL PASSED")

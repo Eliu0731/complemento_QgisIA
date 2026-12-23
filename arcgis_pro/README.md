@@ -58,3 +58,6 @@ python3 arcgis_pro/herramientas/empaquetar.py    # refresca vendor/ desde plugin
 python3 -I arcgis_pro/tests/test_comun.py
 python3 -I arcgis_pro/tests/test_pyt.py          # necesita numpy
 ```
+
+## Servidores MCP para diseñar desde Claude
+`mcp_disenar.py` crea diseños en una copia de un proyecto de `RD_CARPETA_PROYECTOS`. Configuración: `mcp_claude_desktop.json`.

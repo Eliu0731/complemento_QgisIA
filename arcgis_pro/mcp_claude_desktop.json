@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "arcgis-mcp-bridge": {
+      "command": "C:\\Users\\azael\\arcgis-mcp\\env\\python.exe",
+      "args": [
+        "-m",
+        "arcgis_mcp.server"
+      ],
+      "env": {
+        "ARCPY_PYTHON_PATH": "C:\\Users\\azael\\arcgis-mcp\\env\\python.exe",
+        "ARCGIS_MCP_ALLOWED_ROOTS": "E:\\Proyectos_Pro;C:\\Users\\azael\\arcgis-mcp\\scratch",
+        "ARCGIS_MCP_SCRATCH_GDB": "C:\\Users\\azael\\arcgis-mcp\\scratch\\scratch.gdb"
+      }
+    },
+    "rd-disenar": {
+      "command": "C:\\Users\\azael\\arcgis-mcp\\env\\python.exe",
+      "args": [
+        "C:\\Herramientas\\arcgis_pro\\mcp_disenar.py"
+      ],
+      "env": {
+        "RD_CARPETA_PROYECTOS": "E:\\Proyectos_Pro"
+      }
+    }
+  }
+}
