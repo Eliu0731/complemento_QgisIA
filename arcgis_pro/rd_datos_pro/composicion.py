@@ -49,7 +49,7 @@ def intervalo_cuadricula(ancho_m):
 
 def referencia_espacial(sr):
     lineas = ["Referencia Espacial", "Sistema de coordenadas: %s" % str(sr.name).replace("_", " ")]
-    for etiqueta, atributo in (("Proyeccion", "projectionName"), ("Datum", "datumName"), ("Cod. EPSG", "factoryCode")):
+    for etiqueta, atributo in (("Proyección", "projectionName"), ("Datum", "datumName"), ("Cod. EPSG", "factoryCode")):
         v = getattr(sr, atributo, None) or getattr(getattr(sr, "GCS", None), atributo, None)
         if v:
             lineas.append("%s: %s" % (etiqueta, str(v).replace("_", " ")))
@@ -184,7 +184,7 @@ def componer(op, avisar, advertir):
     filas = int(op.get("filas") or 8)
     caja_leyenda = caja_tabla = None
     if en_barra:
-        h = (filas + 5) * 5.0
+        h = (filas + 3) * 5.6 + 16      # clases + limite, contexto y encabezado, mas el titulo
         caja_leyenda = _rect(bx, bloque(h), bw, (h - 2) * k)
         if op.get("tabla"):
             h = (filas + 1) * 5.5 + 2
@@ -239,6 +239,7 @@ def componer(op, avisar, advertir):
                         linea.pattern.interval = intervalo
             if el.name == "Escala":
                 el.divisions, el.subdivisions, el.divisionsBeforeZero, el.unitLabel = 2, 0, 0, "km"
+                el.labelFrequency = el.markFrequency = "Divisions"   # sin numero suelto en el primer tramo
             if el.name == "Leyenda":
                 el.titleSymbol.symbol.height = 11 * k
                 for it in el.items:

@@ -11,13 +11,13 @@ def plano(t):
 
 
 def buscar_unidad(fuente, valor):
-    """(campo, geometria) de la primera entidad que tenga un campo de texto igual a valor (sin tildes ni mayusculas)."""
+    """(campo, geometria, valor tal como esta escrito) de la primera entidad que tenga un campo de texto igual a valor (sin tildes ni mayusculas)."""
     campos = [f.name for f in arcpy.ListFields(fuente) if f.type == "String"]
     with arcpy.da.SearchCursor(fuente, ["SHAPE@"] + campos) as cursor:
         for fila in cursor:
             for campo, v in zip(campos, fila[1:]):
                 if plano(v) == plano(valor):
-                    return campo, fila[0]
+                    return campo, fila[0], v
     raise RuntimeError("No encontre '%s' en %s" % (valor, fuente))
 
 
@@ -41,7 +41,7 @@ def preparar(aprx, receta, datos, gdb):
                 provincias = c.dataSource
     if provincias is None:
         raise RuntimeError("El proyecto no tiene la capa %s" % receta["capa_unidades"])
-    campo_nombre, forma = buscar_unidad(provincias, receta["unidad"])
+    campo_nombre, forma, nombre_unidad = buscar_unidad(provincias, receta["unidad"])
 
     limite = arcpy.CreateUniqueName("limite", gdb)
     arcpy.management.CreateFeatureclass(gdb, os.path.basename(limite), "POLYGON", spatial_reference=sr)
@@ -79,6 +79,8 @@ def preparar(aprx, receta, datos, gdb):
     _simbolo(contexto, [236, 236, 232, 100], [130, 130, 130, 100], 0.7)
     for etiqueta in contexto.listLabelClasses():
         etiqueta.expression = "$feature." + campo_nombre
+        # la unidad ya va en el titulo: su nombre no se escribe encima de las clases
+        etiqueta.SQLQuery = "%s <> '%s'" % (campo_nombre, str(nombre_unidad).replace("'", "''"))
     contexto.showLabels = True
 
     tema = mapa.addDataFromPath(resumen)
