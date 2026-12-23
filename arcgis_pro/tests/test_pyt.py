@@ -35,6 +35,11 @@ class Parameter:
             return None
         return ";".join(map(str, self.value)) if isinstance(self.value, (list, tuple)) else str(self.value)
 
+    warn = ""
+
+    def setWarningMessage(self, t):
+        self.warn = t
+
     def setErrorMessage(self, m):
         self.err = m
 
@@ -463,4 +468,23 @@ assert ia.modelos_de_cuenta("deepseek", "") == ["deepseek-flash", "deepseek-v4-p
 ia._abrir = lambda *a: (401, "no")
 assert ia.modelos_de_cuenta("openai", "mala") == list(ia.PROVIDERS["openai"]["models"])
 print("16 OK modelos de la cuenta")
+# la clave se guarda salvo que el proveedor la rechace, y se avisa de que ya existe
+ai = pyt.AsistenteIA(); ps, p = params(ai)
+p["proveedor"].value = "DeepSeek" if "DeepSeek" in p["proveedor"].filter.list else [x for x in p["proveedor"].filter.list if "DeepSeek" in x][0]
+p["modelo"].value, p["pedido"].value, p["clave"].value, p["espacio"].value = "deepseek-flash", "hola", "sk-nueva", os.path.join(TMP, "k.gdb")
+guardadas = []
+original = ia.guardar_clave
+ia.guardar_clave = lambda ruta, prov, clave: guardadas.append((prov, clave))
+for estado, se_guarda in ((401, False), (500, True)):
+    guardadas.clear(); ia._abrir = lambda *a, estado=estado: (estado, json.dumps({"error": {"message": "x"}}))
+    pyt.ia.Cliente.__init__.__defaults__ = (pyt.ia.Cliente.__init__.__defaults__[0], pyt.ia.Cliente.__init__.__defaults__[1], lambda s: None)
+    try:
+        ai.execute(ps, Msg()); raise SystemExit("debia fallar")
+    except RuntimeError:
+        pass
+    assert bool(guardadas) == se_guarda, (estado, guardadas)
+ia.guardar_clave = original
+p["clave"].value = None
+os.environ["DEEPSEEK_API_KEY"] = "sk-env"; ai.updateMessages(ps); assert "Ya hay una clave" in p["clave"].warn; os.environ.pop("DEEPSEEK_API_KEY")
+print("17 OK clave recordada")
 print("ALL PASSED")

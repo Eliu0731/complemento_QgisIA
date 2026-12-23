@@ -786,7 +786,7 @@ class AsistenteIA(_Base):
                 _param("modelo", "Modelo", "GPString", obligatorio=False, lista=d["models"], defecto=d["models"][0]),
                 _param("otro_modelo", "Otro modelo (escribe su id; manda sobre la lista)", "GPString", obligatorio=False),
                 _param("pedido", "Que quieres hacer", "GPString"),
-                _param("clave", "API key (solo la primera vez si marcas Recordar)", "GPStringHidden", obligatorio=False),
+                _param("clave", "API key (dejala vacia si ya esta guardada)", "GPStringHidden", obligatorio=False),
                 _param("recordar", "Recordar la clave en este equipo (cifrada con Windows)", "GPBoolean", obligatorio=False, defecto=True),
                 _param("continuar", "Continuar la conversacion anterior", "GPBoolean", obligatorio=False, defecto=False),
                 _param("permitir_codigo", "Permitir que ejecute codigo ArcPy (puede cambiar o borrar datos)", "GPBoolean", obligatorio=False, defecto=False),
@@ -815,6 +815,13 @@ class AsistenteIA(_Base):
         ws = p["espacio"].valueAsText
         if ws and not ea.es_gdb(ws):
             p["espacio"].setErrorMessage("Elige una geodatabase (.gdb).")
+        if p["proveedor"].valueAsText and not p["clave"].value:
+            try:
+                proveedor = ia.id_de_etiqueta(p["proveedor"].valueAsText)
+            except ia.ApiError:
+                return
+            if ia.buscar_clave(os.path.join(os.environ["RD_DATOS_DIR"], "claves.json"), proveedor):
+                p["clave"].setWarningMessage("Ya hay una clave para este proveedor: deja el campo vacio. Escribe otra solo si quieres cambiarla.")
 
     def execute(self, parametros, messages):
         p = _por_nombre(parametros)
@@ -830,19 +837,28 @@ class AsistenteIA(_Base):
             escrita = str(p["clave"].value or "").strip()
             cliente = ia.Cliente(proveedor, ia.buscar_clave(claves, proveedor, escrita), _texto(p, "url_base"))
             codigo = bool(p["permitir_codigo"].value)
-            historial = ia.cargar_conversacion(charla, proveedor, modelo) if p["continuar"].value else []
-            messages.addMessage("%s / %s%s" % (cliente.info["label"], modelo, " (continua la conversacion)" if historial else ""))
-            texto, mensajes, usos = ia.conversar(
-                cliente, modelo, _texto(p, "pedido"), HERRAMIENTAS_IA + ([HERRAMIENTA_CODIGO] if codigo else []),
-                _ejecutor(p["espacio"].valueAsText, codigo), historial=historial, sistema=ia.SISTEMA + (ia.CON_CODIGO if codigo else ia.SIN_CODIGO),
-                avisar=messages.addMessage, cancelado=lambda: bool(getattr(arcpy.env, "isCancelled", False)))
-            messages.addMessage("\n===== RESPUESTA =====\n" + texto)
-            messages.addMessage("Tokens: %d de entrada, %d de salida." % (usos["input_tokens"], usos["output_tokens"]))
-            ia.guardar_conversacion(charla, proveedor, modelo, mensajes)
-            if escrita and p["recordar"].value:
-                try:
-                    ia.guardar_clave(claves, proveedor, escrita)
-                except ia.ApiError as exc:
-                    messages.addWarningMessage(str(exc))
+            def recordar():
+                if escrita and p["recordar"].value:
+                    try:
+                        ia.guardar_clave(claves, proveedor, escrita)
+                        messages.addMessage("Clave guardada (cifrada) en este equipo: la proxima vez deja el campo vacio.")
+                    except ia.ApiError as exc:
+                        messages.addWarningMessage(str(exc))
+
+            try:
+                historial = ia.cargar_conversacion(charla, proveedor, modelo) if p["continuar"].value else []
+                messages.addMessage("%s / %s%s" % (cliente.info["label"], modelo, " (continua la conversacion)" if historial else ""))
+                texto, mensajes, usos = ia.conversar(
+                    cliente, modelo, _texto(p, "pedido"), HERRAMIENTAS_IA + ([HERRAMIENTA_CODIGO] if codigo else []),
+                    _ejecutor(p["espacio"].valueAsText, codigo), historial=historial, sistema=ia.SISTEMA + (ia.CON_CODIGO if codigo else ia.SIN_CODIGO),
+                    avisar=messages.addMessage, cancelado=lambda: bool(getattr(arcpy.env, "isCancelled", False)))
+                messages.addMessage("\n===== RESPUESTA =====\n" + texto)
+                messages.addMessage("Tokens: %d de entrada, %d de salida." % (usos["input_tokens"], usos["output_tokens"]))
+                ia.guardar_conversacion(charla, proveedor, modelo, mensajes)
+            except Exception as exc:
+                if getattr(exc, "status", None) not in (401, 403):  # la clave no fue rechazada: se conserva
+                    recordar()
+                raise
+            recordar()
 
         _ejecutar(messages, trabajo)
