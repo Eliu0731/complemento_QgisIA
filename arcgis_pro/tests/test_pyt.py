@@ -534,4 +534,15 @@ for x in ("mapframe:Mapa principal", "mapframe:Ubicacion en el pais", "extent", 
 assert len(m.w) == 1 and "logo" in m.w[0] and res["archivo"].endswith(".pdf"), m.w
 assert pyt.composicion.escala_redonda(38850) == 40000 and pyt.composicion._limpio("a<&") == "a&lt;&amp;"
 print("18 OK componer mapa")
+
+# el asistente usa componer_mapa sin dar todos los parametros, y no puede tocar disenos con codigo
+creados.clear()
+salida = pyt._ejecutor(os.path.join(TMP, "a.gdb"), True)("componer_mapa", {"titulo": "Prueba"})
+assert "Diseno creado" in salida and "pdf" in creados and "openView" not in creados, salida
+for codigo in ("p.createLayout(1, 2, 'MILLIMETER')", "lyt.getDefinition('V3')"):
+    try:
+        pyt._ejecutor(os.path.join(TMP, "a.gdb"), True)("ejecutar_arcpy", {"codigo": codigo}); raise SystemExit("debia fallar")
+    except RuntimeError as exc:
+        assert "componer_mapa" in str(exc)
+print("19 OK asistente compone mapa; disenos por codigo bloqueados")
 print("ALL PASSED")

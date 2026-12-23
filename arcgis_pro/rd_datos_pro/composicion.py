@@ -187,7 +187,6 @@ def componer(op, avisar, advertir):
 
         paso("la tabla", tabla)
 
-    paso("la vista del diseno", lyt.openView)
     salida = None
     formato = (op.get("formato") or "").upper()
     if formato in ("PDF", "PNG"):
@@ -199,7 +198,7 @@ def componer(op, avisar, advertir):
             return ruta
 
         salida = paso("el archivo " + formato, exportar)
-    avisar("Diseno creado: %s" % nombre)
+    avisar("Diseno creado: %s (abrelo desde Catalog > Layouts)" % nombre)
     if salida:
         avisar("Exportado a " + salida)
     return {"diseno": nombre, "archivo": salida}

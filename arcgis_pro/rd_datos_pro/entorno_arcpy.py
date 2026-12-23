@@ -171,11 +171,18 @@ def consultar_tabla(capa, campos=None, where="", limite=20):
     return json.dumps({"capa": capa, "filas_que_cumplen": total, "filas": filas}, ensure_ascii=False, default=str)
 
 
+DISENO_PROHIBIDO = ("createLayout", "createMapFrame", "createMapSurroundElement", "createTableFrameElement", "createTextElement", "createPictureElement",
+                   "createGraphicElement", "listLayouts", "importDocument", "getDefinition", "setDefinition", "openView", "exportToPDF", "exportToPNG")
+
+
 def ejecutar_codigo(codigo):
     """Ejecuta ArcPy y devuelve lo impreso. Solo se ofrece al modelo si el usuario marco la casilla."""
     import contextlib
     import io
 
+    # tocar disenos por codigo cerro ArcGIS Pro (fallo de LayoutCore.dll): para eso esta la herramienta componer_mapa
+    if any(x.lower() in codigo.lower() for x in DISENO_PROHIBIDO):
+        raise RuntimeError("No se permite crear ni modificar disenos (layouts) con codigo: puede cerrar ArcGIS Pro. Usa componer_mapa; si falla, informa el error al usuario.")
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         exec(compile(codigo, "<asistente>", "exec"), {"arcpy": arcpy, "os": os, "json": json})  # noqa: S102

@@ -748,7 +748,10 @@ class _Region(object):
 
 def _correr(clase, valores):
     recoge = _Recoge()
-    clase().execute([_Valor(k, v) for k, v in valores.items()], recoge)
+    herramienta = clase()
+    todos = {p.name: p.value for p in herramienta.getParameterInfo()}   # los que el modelo no dio llevan su valor por defecto
+    todos.update(valores)
+    herramienta.execute([_Valor(k, v) for k, v in todos.items()], recoge)
     return "\n".join(recoge.lineas)
 
 
