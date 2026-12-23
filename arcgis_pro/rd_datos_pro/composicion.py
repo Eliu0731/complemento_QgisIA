@@ -38,6 +38,15 @@ def _estilo(aprx, clase, preferidos):
     return items[0] if items else None
 
 
+def intervalo_cuadricula(ancho_m):
+    """Separacion de la cuadricula en metros para que salgan unas 5 a 10 lineas a lo ancho."""
+    mejor = 100
+    for v in (200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000):
+        if v <= ancho_m / 5.0:
+            mejor = v
+    return mejor
+
+
 def referencia_espacial(sr):
     lineas = ["Referencia Espacial", "Sistema de coordenadas: %s" % str(sr.name).replace("_", " ")]
     for etiqueta, atributo in (("Proyeccion", "projectionName"), ("Datum", "datumName"), ("Cod. EPSG", "factoryCode")):
@@ -79,8 +88,9 @@ def componer(op, avisar, advertir):
 
     barra = 82 * k
     margen = 8 * k
-    franja = float(op.get("franja") or 0) * k   # banda bajo el mapa para leyenda y tabla, sin tapar datos
-    mx, my, mw, mh = margen, margen + franja, ancho - barra - 2 * margen, alto - 2 * margen - franja
+    en_barra = bool(op.get("en_barra"))          # leyenda y tabla en la barra lateral, sin tapar datos
+    mx, my = 15 * k, 12 * k                      # sitio para los numeros de la cuadricula
+    mw, mh = ancho - barra - mx - 11 * k, alto - 2 * my
     mf = lyt.createMapFrame(_rect(mx, my, mw, mh), mapa, "Mapa principal")
 
     # ------------------------------------------------ encuadre
@@ -102,7 +112,7 @@ def componer(op, avisar, advertir):
 
     def cuadricula():
         if getattr(mapa.spatialReference, "type", "") == "Projected":
-            preferidos = ("Black Vertical Label Measured Grid", "Measured Grid", "Measured")
+            preferidos = ("Black Vertical Label Grid", "Black Horizontal Label Grid", "Label Grid")
         else:
             preferidos = ("Black Vertical Label", "Graticule")
         item = _estilo(aprx, "GRID", preferidos)
@@ -131,7 +141,7 @@ def componer(op, avisar, advertir):
     paso("la barra de escala", lambda: lyt.createMapSurroundElement(
         _rect(bx, bloque(10), bw, 9 * k), "SCALE_BAR", mf, _estilo(aprx, "SCALE_BAR", ("Alternating Scale Bar 1 Metric", "Metric")), "Escala"))
     paso("el norte", lambda: lyt.createMapSurroundElement(
-        _rect(bx + bw / 2 - 7 * k, bloque(20) + 3 * k, 14 * k, 15 * k), "NORTH_ARROW", mf, _estilo(aprx, "NORTH_ARROW", ("Compass North 1", "North 1")), "Norte"))
+        _rect(bx + bw / 2 - 6 * k, bloque(18) + 2 * k, 12 * k, 14 * k), "NORTH_ARROW", mf, _estilo(aprx, "NORTH_ARROW", ("ArcGIS North 1", "ArcGIS North", "Compass North 1")), "Norte"))
 
     def ubicacion(capa_nombre, rotulo):
         capa = buscar_capa(mapa, capa_nombre)
@@ -142,12 +152,19 @@ def componer(op, avisar, advertir):
                 mini.removeLayer(c)
         base = mini.addDataFromPath(fuente)
         marco = lyt.createMapFrame(_rect(bx, bloque(40), bw, 38 * k), mini, rotulo)
-        principal = paso("el recuadro de " + rotulo, lambda: op["rectangulo"](mf.camera.getExtent(), mapa.spatialReference))
+
+        def gris():
+            sim = base.symbology
+            sim.renderer.symbol.color = {"RGB": [225, 225, 220, 100]}
+            base.symbology = sim
+
+        paso("el color de " + rotulo, gris)
+        principal = op.get("resaltar") or paso("el recuadro de " + rotulo, lambda: op["rectangulo"](mf.camera.getExtent(), mapa.spatialReference))
         if principal:
             def rojo():
                 r = mini.addDataFromPath(principal)
                 sim = r.symbology
-                sim.renderer.symbol.color = {"RGB": [255, 0, 0, 0]}
+                sim.renderer.symbol.color = {"RGB": [220, 0, 0, 100 if op.get("resaltar") else 0]}
                 sim.renderer.symbol.outlineColor = {"RGB": [220, 0, 0, 100]}
                 sim.renderer.symbol.outlineWidth = 1.5
                 r.symbology = sim
@@ -161,7 +178,19 @@ def componer(op, avisar, advertir):
 
     creditos = "\n".join(x for x in (op.get("autor"), "Fecha: " + (op.get("fecha") or time.strftime("%d/%m/%Y")),
                                      ("Fuente: " + op["fuente"]) if op.get("fuente") else "") if x)
-    texto("creditos", creditos.replace(";", "\n"), bx, bloque(36), bw, 34 * k, 7)
+    creditos = "\n".join(x.strip() for x in creditos.replace(";", "\n").split("\n"))
+    alto_creditos = 22 if en_barra else 36
+    texto("creditos", creditos, bx, bloque(alto_creditos), bw, (alto_creditos - 2) * k, 7)
+    filas = int(op.get("filas") or 8)
+    caja_leyenda = caja_tabla = None
+    if en_barra:
+        h = (filas + 5) * 5.0
+        caja_leyenda = _rect(bx, bloque(h), bw, (h - 2) * k)
+        if op.get("tabla"):
+            h = (filas + 1) * 5.5 + 2
+            caja_tabla = _rect(bx, bloque(h), bw, (h - 2) * k)
+    if op.get("nota"):
+        texto("nota", op["nota"], bx, bloque(6), bw, 5 * k, 8, "Bold")
 
     logos = [r for r in op.get("logos") or [] if r]
     if logos:
@@ -179,7 +208,7 @@ def componer(op, avisar, advertir):
     texto("codigo en el mapa", op.get("codigo"), mx + 3 * k, my + mh - 9 * k, 40 * k, 6 * k, 9, "Bold")
 
     def leyenda():
-        caja = _rect(mx, margen, 92 * k, franja - 4 * k) if franja else _rect(mx + mw - 63 * k, my + 5 * k, 58 * k, 70 * k)
+        caja = caja_leyenda or _rect(mx + mw - 63 * k, my + 5 * k, 58 * k, 70 * k)
         ly = lyt.createMapSurroundElement(caja, "LEGEND", mf,
                                           _estilo(aprx, "LEGEND", ("Legend 1",)), "Leyenda")
         ly.title = "Leyenda"
@@ -192,7 +221,7 @@ def componer(op, avisar, advertir):
             if capa is None:
                 raise RuntimeError("no hay una capa '%s' en el mapa" % op["tabla"])
             campos = op.get("campos") or [f.name for f in arcpy.ListFields(capa) if f.type not in ("OID", "Geometry")][:5]
-            caja = _rect(mx + 98 * k, margen, mw - 98 * k, franja - 4 * k) if franja else _rect(mx + mw - 185 * k, my + 5 * k, 118 * k, 36 * k)
+            caja = caja_tabla or _rect(mx + mw - 185 * k, my + 5 * k, 118 * k, 36 * k)
             lyt.createTableFrameElement(caja, mf, capa, campos, None, "Tabla")
 
         paso("la tabla", tabla)
@@ -200,7 +229,14 @@ def componer(op, avisar, advertir):
     def retoques():
         """Barra de escala sin numeros encimados y leyenda con letra legible (ajustes del CIM)."""
         definicion = lyt.getDefinition("V3")
+        metros = getattr(mapa.spatialReference, "type", "") == "Projected"
         for el in definicion.elements:
+            if el.name == "Mapa principal" and metros:
+                intervalo = intervalo_cuadricula(mw * mf.camera.scale / 1000.0)
+                for cuadricula_cim in getattr(el, "grids", None) or []:
+                    cuadricula_cim.isAutoScaled = False
+                    for linea in cuadricula_cim.gridLines:
+                        linea.pattern.interval = intervalo
             if el.name == "Escala":
                 el.divisions, el.subdivisions, el.divisionsBeforeZero, el.unitLabel = 2, 0, 0, "km"
             if el.name == "Leyenda":

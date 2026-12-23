@@ -56,17 +56,18 @@ def preparar(aprx, receta, datos, gdb):
     arcpy.analysis.Clip(os.path.join(datos, clases[0]), limite, recorte)
     resumen = arcpy.CreateUniqueName("resumen", gdb)
     arcpy.management.Dissolve(recorte, resumen, receta["campo"])
-    for nombre, tipo, largo in (("CLASE", "TEXT", 60), ("HECTAREAS", "LONG", None), ("PORCIENTO", "DOUBLE", None)):
-        arcpy.management.AddField(resumen, nombre, tipo, field_length=largo)
+    for nombre, alias, largo in (("CLASE", "Clase", 60), ("HECTAREAS", "Hectáreas", 20), ("PORCIENTO", "%", 10)):
+        arcpy.management.AddField(resumen, nombre, "TEXT", field_length=largo, field_alias=alias)
     etiquetas = {v: e for v, e, _ in receta["clases"]}
     with arcpy.da.SearchCursor(resumen, ["SHAPE@AREA"]) as cursor:
         total = sum(f[0] for f in cursor) or 1.0
     with arcpy.da.UpdateCursor(resumen, [receta["campo"], "SHAPE@AREA", "CLASE", "HECTAREAS", "PORCIENTO"]) as cursor:
         for fila in cursor:
             fila[2] = etiquetas.get(fila[0], fila[0])
-            fila[3] = int(round(fila[1] / 10000.0))
-            fila[4] = round(100.0 * fila[1] / total, 1)
+            fila[3] = "{:,}".format(int(round(fila[1] / 10000.0)))
+            fila[4] = "{:.1f}".format(100.0 * fila[1] / total)
             cursor.updateRow(fila)
+    filas = int(arcpy.management.GetCount(resumen)[0])
 
     mapa = aprx.createMap(receta["mapa"], "MAP")
     for c in mapa.listLayers():
@@ -74,7 +75,7 @@ def preparar(aprx, receta, datos, gdb):
     mapa.spatialReference = sr
 
     contexto = mapa.addDataFromPath(provincias)
-    contexto.name = "Provincias"
+    contexto.name = "Otras provincias"
     _simbolo(contexto, [236, 236, 232, 100], [130, 130, 130, 100], 0.7)
     for etiqueta in contexto.listLabelClasses():
         etiqueta.expression = "$feature." + campo_nombre
@@ -97,9 +98,10 @@ def preparar(aprx, receta, datos, gdb):
     tema.symbology = sim
 
     borde = mapa.addDataFromPath(limite)
-    borde.name = "Limite de " + receta["unidad"]
+    borde.name = "Límite de " + receta["unidad"]
     _simbolo(borde, [0, 0, 0, 0], [0, 0, 0, 100], 2.0)
     mapa.moveLayer(contexto, tema, "BEFORE")
     mapa.moveLayer(tema, borde, "BEFORE")
-    return {"mapa": mapa.name, "capa_encuadre": borde.name, "ubicacion_pais": "Provincias",
-            "tabla": tema.name, "campos": ["CLASE", "HECTAREAS", "PORCIENTO"], "franja": receta.get("franja", 66)}
+    return {"mapa": mapa.name, "capa_encuadre": borde.name, "ubicacion_pais": "Otras provincias",
+            "tabla": tema.name, "campos": ["CLASE", "HECTAREAS", "PORCIENTO"],
+            "en_barra": True, "filas": filas, "resaltar": limite, "nota": "Superficie total: {:,} ha".format(int(round(total / 10000.0)))}

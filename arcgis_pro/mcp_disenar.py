@@ -61,7 +61,8 @@ def trabajo_componer(o):
         arcpy.management.CreateFeatureclass(os.path.dirname(destino), os.path.basename(destino), "POLYGON", spatial_reference=sr)
         anillo = [[e.XMin, e.YMin], [e.XMin, e.YMax], [e.XMax, e.YMax], [e.XMax, e.YMin], [e.XMin, e.YMin]]
         with arcpy.da.InsertCursor(destino, ["SHAPE@"]) as cursor:
-            cursor.insertRow([arcpy.AsShape({"type": "Polygon", "coordinates": [anillo]})])
+            # arcpy.AsShape supone WGS 84: con un mapa en metros el recuadro se perdia
+            cursor.insertRow([arcpy.Polygon(arcpy.Array([arcpy.Point(x, y) for x, y in anillo]), sr)])
         return destino
 
     mensajes = []
