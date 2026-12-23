@@ -18,7 +18,7 @@ import arcpy  # noqa: E402
 
 from rd_datos_mcp import herramientas as h  # noqa: E402
 from rd_datos_mcp._nucleo import geodata, soilgrids_core as sc  # noqa: E402
-from rd_datos_pro import comun, entorno_arcpy as ea, fuentes_rd as rd, ia  # noqa: E402
+from rd_datos_pro import comun, entorno_arcpy as ea, composicion, fuentes_rd as rd, ia  # noqa: E402
 
 # nombres tal como los publica el servicio (verificados el 22-dic-2026); 'SIGEO RD: listar capas' muestra los actuales
 CAPAS_SIGEO = ["Areas_Protegidas", "Zonas_de_vida", "Provincias", "Lagunas", "Presas", "mangles", "mangles_coral", "arrecife", "dunas", "Estuarios", "inundaciones",
@@ -88,7 +88,7 @@ class Toolbox(object):
         self.label = "RD Datos"
         self.alias = "rd_datos"
         self.description = "Datos abiertos de Republica Dominicana: SIGEO RD, DATAGUA, GeoNames, SoilGrids e iEarth."
-        self.tools = [AsistenteIA, SigeoCapas, SigeoRD, Datagua, GeoNames, SoilGrids, IearthBuscar, OneBuscar, OneDescargar, Mineria, Parcelario, Siuben, Iderd, HojasGeologia, HojasTopograficas]
+        self.tools = [AsistenteIA, SigeoCapas, SigeoRD, Datagua, GeoNames, SoilGrids, IearthBuscar, OneBuscar, OneDescargar, Mineria, Parcelario, Siuben, Iderd, HojasGeologia, HojasTopograficas, ComponerMapa]
 
 
 class _Base(object):
@@ -651,6 +651,64 @@ class HojasTopograficas(_Hojas):
         self.description = "Hojas topograficas E733 (NGA), copia de la tienda del USGS. Lista por nombre o region y descarga por codigo."
 
 
+# ---------------------------------------------------------------- composicion
+def _rectangulo(extension, sr):
+    """Clase de poligono con la extension del mapa principal (para marcarla en los mapas de ubicacion)."""
+    e = extension
+    anillo = [[e.XMin, e.YMin], [e.XMin, e.YMax], [e.XMax, e.YMax], [e.XMax, e.YMin], [e.XMin, e.YMin]]
+    destino = ea.destino_unico("ubicacion_marco", ea.geodatabase_por_defecto())
+    arcpy.management.CreateFeatureclass(os.path.dirname(destino), os.path.basename(destino), "POLYGON", spatial_reference=sr)
+    with arcpy.da.InsertCursor(destino, ["SHAPE@"]) as cursor:
+        cursor.insertRow([arcpy.Polygon(arcpy.Array([arcpy.Point(x, y) for x, y in anillo]), sr)])
+    return destino
+
+
+class ComponerMapa(_Base):
+    def __init__(self):
+        self.label = "Componer mapa"
+        self.description = ("Crea un diseno de mapa con cuadricula, titulo, escala, norte, mapas de ubicacion, creditos, logos, leyenda y tabla, "
+                            "y lo exporta. Usa el mapa activo. Separa lineas con punto y coma.")
+
+    def getParameterInfo(self):
+        def op(nombre, etiqueta, tipo="GPString", **kw):
+            return _param(nombre, etiqueta, tipo, obligatorio=False, **kw)
+
+        return [_param("titulo", "Titulo", "GPString"),
+                op("subtitulo", "Subtitulo o ambito"),
+                op("papel", "Papel (horizontal)", lista=list(composicion.PAPELES), defecto="A3"),
+                op("capa_encuadre", "Encuadrar en la capa", "GPFeatureLayer"),
+                op("region", "O encuadrar en esta extension", "GPExtent"),
+                op("ubicacion_pais", "Ubicacion en el pais: capa (p. ej. provincias)", "GPFeatureLayer"),
+                op("ubicacion_local", "Ubicacion local: capa (p. ej. municipios)", "GPFeatureLayer"),
+                op("autor", "Elaborado por (lineas separadas con ;)"),
+                op("fuente", "Fuente de los datos"),
+                op("fecha", "Fecha (vacia = hoy)"),
+                op("proyecto", "Bloque del plan o proyecto (lineas con ;)"),
+                op("codigo", "Codigo de mapa (p. ej. AMB-03-AM-A)"),
+                op("logos", "Logos (imagenes)", "DEFile", multiple=True),
+                op("tabla", "Tabla dentro del mapa: capa", "GPFeatureLayer"),
+                op("campos", "Campos de la tabla (separados con ;)"),
+                op("formato", "Exportar como", lista=["PDF", "PNG", "No exportar"], defecto="PDF"),
+                op("carpeta", "Carpeta de salida", "DEFolder", defecto=os.path.join(os.path.expanduser("~"), "rd_datos_arcgis", "mapas"))]
+
+    def execute(self, parametros, messages):
+        p = _por_nombre(parametros)
+
+        def trabajo():
+            o = {n: _texto(p, n).strip("'") for n in ("titulo", "subtitulo", "papel", "capa_encuadre", "ubicacion_pais", "ubicacion_local",
+                                                      "autor", "fuente", "fecha", "proyecto", "codigo", "tabla", "formato", "carpeta")}
+            if not o["titulo"]:
+                raise comun.EntradaError("Escribe un titulo.")
+            o["extension"] = p["region"].value or None
+            o["logos"] = [str(x).strip("'") for x in _lista(p, "logos")]
+            o["campos"] = [c.strip() for c in _texto(p, "campos").split(";") if c.strip()]
+            o["carpeta"] = o["carpeta"] or os.path.join(os.environ["RD_DATOS_DIR"], "mapas")
+            o["rectangulo"] = _rectangulo
+            composicion.componer(o, messages.addMessage, messages.addWarningMessage)
+
+        _ejecutar(messages, trabajo)
+
+
 # ---------------------------------------------------------------- Asistente IA
 class _Valor(object):
     """Parametro simulado para que el asistente llame a las herramientas de la caja."""
@@ -722,6 +780,12 @@ HERRAMIENTAS_IA += [
     ia.herramienta("hojas", "Hojas 1:50.000: familia 'sgn' (geologia) o 'topo'. Sin codigos lista por consulta o bbox; con codigos descarga (maximo 6).",
                    {"familia": {"type": "string", "enum": ["sgn", "topo"]}, "consulta": _TXT, "codigos": {"type": "array", "items": _TXT}, "bbox": _BBOX}, ["familia"]),
 ]
+HERRAMIENTAS_IA += [
+    ia.herramienta("componer_mapa", "Crea y exporta un diseno de mapa completo (titulo, cuadricula, escala, norte, leyenda, ubicacion, creditos) con el mapa activo. "
+                   "Las capas se indican por su nombre en el mapa (usa listar_capas_mapa). No inventes autor, plan ni codigo: omitelos si el usuario no los dio.",
+                   {n: _TXT for n in ("titulo", "subtitulo", "papel", "capa_encuadre", "ubicacion_pais", "ubicacion_local", "autor", "fuente", "proyecto", "codigo", "tabla", "campos", "formato")},
+                   ["titulo"]),
+]
 HERRAMIENTA_CODIGO = ia.herramienta("ejecutar_arcpy", "Ejecuta codigo Python con arcpy dentro de ArcGIS Pro y devuelve lo impreso con print.", {"codigo": _TXT}, ["codigo"])
 
 
@@ -764,6 +828,10 @@ def _ejecutor(espacio, permitir_codigo):
         if nombre == "hojas":
             return _correr(HojasTopograficas if a.get("familia") == "topo" else HojasGeologia,
                            {"consulta": a.get("consulta"), "region": region, "codigos": a.get("codigos"), "convertir": True})
+        if nombre == "componer_mapa":
+            valores = {k: a.get(k) for k in ("titulo", "subtitulo", "capa_encuadre", "ubicacion_pais", "ubicacion_local", "autor", "fuente", "proyecto", "codigo", "tabla", "campos")}
+            valores.update(papel=a.get("papel") or "A3", formato=a.get("formato") or "PDF")
+            return _correr(ComponerMapa, valores)
         if nombre == "ejecutar_arcpy" and permitir_codigo:
             return ea.ejecutar_codigo(a.get("codigo") or "")
         raise comun.EntradaError("Herramienta no disponible: %s" % nombre)

@@ -166,7 +166,7 @@ def params(tool):
 
 
 tb = pyt.Toolbox()
-assert [t.__name__ for t in tb.tools] == ["AsistenteIA", "SigeoCapas", "SigeoRD", "Datagua", "GeoNames", "SoilGrids", "IearthBuscar", "OneBuscar", "OneDescargar", "Mineria", "Parcelario", "Siuben", "Iderd", "HojasGeologia", "HojasTopograficas"]
+assert [t.__name__ for t in tb.tools] == ["AsistenteIA", "SigeoCapas", "SigeoRD", "Datagua", "GeoNames", "SoilGrids", "IearthBuscar", "OneBuscar", "OneDescargar", "Mineria", "Parcelario", "Siuben", "Iderd", "HojasGeologia", "HojasTopograficas", "ComponerMapa"]
 for T in tb.tools:
     t = T()
     assert t.label and t.description and t.canRunInBackground is False and t.isLicensed()
@@ -487,4 +487,51 @@ ia.guardar_clave = original
 p["clave"].value = None
 os.environ["DEEPSEEK_API_KEY"] = "sk-env"; ai.updateMessages(ps); assert "Ya hay una clave" in p["clave"].warn; os.environ.pop("DEEPSEEK_API_KEY")
 print("17 OK clave recordada")
+# composicion con un arcpy simulado
+NS = types.SimpleNamespace
+creados = []
+
+
+class Camara:
+    scale = 37000.0
+
+    def setExtent(self, e):
+        creados.append("extent")
+
+    def getExtent(self):
+        return NS(XMin=0, YMin=0, XMax=1, YMax=1)
+
+
+def marco(geo, mapa, nombre):
+    creados.append("mapframe:" + nombre)
+    return NS(camera=Camara(), getLayerExtent=lambda *a: NS(), addGrid=lambda i: creados.append("grid"))
+
+
+def surround(geo, tipo, *a):
+    creados.append(tipo)
+    return NS()
+
+
+capa = NS(name="Solicitudes", longName="Solicitudes", dataSource="x.gdb/s", isBasemapLayer=False,
+          symbology=NS(renderer=NS(symbol=NS())))
+mapa = NS(listLayers=lambda: [capa], spatialReference=NS(name="WGS_1984_UTM_Zone_19N", factoryCode=32619, projectionName="Transverse_Mercator", datumName=""),
+          addDataFromPath=lambda r: capa, removeLayer=lambda c: None)
+disenos = NS(createMapFrame=marco, createMapSurroundElement=surround, createTableFrameElement=lambda *a: creados.append("TABLE"),
+             openView=lambda: None, exportToPDF=lambda r, resolution: creados.append("pdf"), exportToPNG=None)
+proyecto = NS(activeMap=mapa, listMaps=lambda: [mapa], createLayout=lambda *a: disenos, createMap=lambda *a: mapa,
+              listStyleItems=lambda *a: [NS(name="Measured Grid")],
+              createTextElement=lambda lyt, g, t, texto_, *a, **k: creados.append("texto:" + k["name"]),
+              createPictureElement=lambda *a: (_ for _ in ()).throw(RuntimeError("no existe")))
+arcpy.mp.ArcGISProject = lambda x: proyecto
+arcpy.Array = list
+arcpy.Polygon = lambda *a: a[0]
+arcpy.ListFields = lambda d: [NS(name="Nombre", type="String")]
+o = {"titulo": "Solicitudes <Mineras> & mas", "capa_encuadre": "Solicitudes", "ubicacion_pais": "Solicitudes", "tabla": "Solicitudes", "logos": ["no.png"],
+     "autor": "A;B", "codigo": "X-1", "formato": "PDF", "carpeta": os.path.join(TMP, "mapas"), "rectangulo": lambda e, sr: "r"}
+m = Msg(); res = pyt.composicion.componer(o, m.addMessage, m.addWarningMessage)
+for x in ("mapframe:Mapa principal", "mapframe:Ubicacion en el pais", "extent", "grid", "SCALE_BAR", "NORTH_ARROW", "LEGEND", "TABLE", "texto:titulo", "texto:creditos", "pdf"):
+    assert x in creados, (x, creados, m.w)
+assert len(m.w) == 1 and "logo" in m.w[0] and res["archivo"].endswith(".pdf"), m.w
+assert pyt.composicion.escala_redonda(38850) == 40000 and pyt.composicion._limpio("a<&") == "a&lt;&amp;"
+print("18 OK componer mapa")
 print("ALL PASSED")

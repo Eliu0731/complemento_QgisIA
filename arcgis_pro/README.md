@@ -19,6 +19,7 @@ Usa el mismo núcleo (`sigeo_core`, `datagua_core`, `iearth_core`, `soilgrids_co
 | IDERD / SINI: capas oficiales (WFS) | Lista y descarga capas vectoriales oficiales. |
 | SGN: geología 1:50.000 | Lista las hojas y baja el PDF; lo convierte a GeoTIFF con *PDF To TIFF*. |
 | Hojas topográficas 1:50.000 | Igual, con la serie E733 (copia de la tienda del USGS). |
+| Componer mapa | Diseño del mapa activo con cuadrícula, título, escala, norte, ubicación, créditos, logos, leyenda y tabla; exporta a PDF o PNG. |
 
 En el Asistente IA, con la clave ya escrita o guardada, la lista **Modelo** se carga desde tu cuenta del proveedor; sin clave o sin red muestra una lista fija.
 
