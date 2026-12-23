@@ -14,7 +14,7 @@ PROVIDERS = {
         "label": "Anthropic (Claude)",
         "kind": "anthropic",
         "base_url": "https://api.anthropic.com",
-        "models": ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
+        "models": ["claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"],
         "key_url": "https://platform.claude.com/settings/keys",
         "billing_url": "https://platform.claude.com/settings/billing",
         "env": "ANTHROPIC_API_KEY",

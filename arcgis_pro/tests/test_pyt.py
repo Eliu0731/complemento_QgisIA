@@ -102,7 +102,7 @@ class Cursor:
 arcpy = types.ModuleType("arcpy")
 arcpy.Parameter = Parameter
 arcpy.SpatialReference = lambda c=0: SR(c, "GCS_WGS_1984" if c == 4326 else "Unknown")
-arcpy.env = types.SimpleNamespace(scratchFolder=TMP)
+arcpy.env = types.SimpleNamespace(scratchFolder=TMP, workspace=None)
 arcpy.Point = Point
 arcpy.Raster = RasterF
 arcpy.RasterToNumPyArray = lambda r: REG["rasters"][r.ruta]
@@ -161,7 +161,7 @@ def params(tool):
 
 
 tb = pyt.Toolbox()
-assert [t.__name__ for t in tb.tools] == ["SigeoCapas", "SigeoRD", "Datagua", "GeoNames", "SoilGrids", "IearthBuscar"]
+assert [t.__name__ for t in tb.tools] == ["AsistenteIA", "SigeoCapas", "SigeoRD", "Datagua", "GeoNames", "SoilGrids", "IearthBuscar"]
 for T in tb.tools:
     t = T()
     assert t.label and t.description and t.canRunInBackground is False and t.isLicensed()
@@ -316,4 +316,77 @@ vis = {}
 h.iearth_buscar = lambda bbox, anios, id=None, carpeta="": vis.update(bbox=bbox, anios=anios) or {"mosaicos_totales": 3, "faltan_por_descargar": 3, "tamano_total_mb": 30.5, "cita": "iEarth"}
 m = Msg(); ie_t.execute(ps, m)
 assert vis["anios"] == ["2000", "2012", "2024"] and any("30.5" in x for x in m.m)
+# ---------------------------------------------------------------- Asistente IA
+ia = pyt.ia
+ai = pyt.AsistenteIA()
+ps, p = params(ai)
+assert p["clave"].datatype == "GPStringHidden" and p["permitir_codigo"].value is False and len(p["proveedor"].filter.list) == 10
+p["proveedor"].value = "DeepSeek"; ai.updateParameters(ps); assert p["modelo"].value == "deepseek-flash"
+p["espacio"].value = os.path.join(TMP, "ia.gdb")
+enviado = []
+
+
+def red(respuestas):
+    def abrir(url, cab, cuerpo, timeout):
+        enviado.append((url, dict(cab), json.loads(json.dumps(cuerpo))))
+        estado, r = respuestas.pop(0)
+        return estado, json.dumps(r)
+    return abrir
+
+
+def oai(texto=None, llamada=None):
+    msg = {"content": texto}
+    if llamada:
+        msg["tool_calls"] = [{"id": "c1", "type": "function", "function": {"name": llamada[0], "arguments": json.dumps(llamada[1])}}]
+    return 200, {"choices": [{"message": msg, "finish_reason": "stop"}], "usage": {"prompt_tokens": 10, "completion_tokens": 5}}
+
+
+p["pedido"].value, p["clave"].value = "baja las provincias de Barahona", "sk-secreta"
+h.sigeo_descargar = falso
+vistos.clear()
+ia._abrir = red([oai(llamada=("sigeo_descargar", {"capas": ["Provincias"], "bbox": [-71.7, 17.7, -70.9, 18.4]})), oai("Listo: descargue Provincias.")])
+m = Msg(); ai.execute(ps, m)
+assert vistos == [("Provincias", [-71.7, 17.7, -70.9, 18.4], "")], vistos
+assert enviado[0][0] == "https://api.deepseek.com/chat/completions" and enviado[0][1]["authorization"] == "Bearer sk-secreta"
+assert "ejecutar_arcpy" not in json.dumps(enviado[0][2]) and "sigeo_Provincias" in enviado[1][2]["messages"][-1]["content"]
+assert any("Listo: descargue" in x for x in m.m) and not any("sk-secreta" in x for x in m.m + m.w) and not m.e
+print("8 OK asistente (OpenAI/DeepSeek + herramienta de datos)")
+
+# Anthropic, codigo no permitido y luego permitido; continuar conversacion; error con clave oculta
+p["proveedor"].value = "Anthropic (Claude)"; ai.updateParameters(ps); assert p["modelo"].value == "claude-sonnet-5-6"
+ant = lambda *bloques: (200, {"content": list(bloques), "stop_reason": "end_turn", "usage": {"input_tokens": 1, "output_tokens": 1}})
+uso = {"type": "tool_use", "id": "t1", "name": "ejecutar_arcpy", "input": {"codigo": "print('hola', 2+2)"}}
+enviado.clear(); ia._abrir = red([ant(uso), ant({"type": "text", "text": "fin"})])
+m = Msg(); ai.execute(ps, m)
+assert enviado[1][2]["messages"][-1]["content"][0]["is_error"] and "no disponible" in enviado[1][2]["messages"][-1]["content"][0]["content"].lower()
+p["permitir_codigo"].value, p["continuar"].value = True, True
+enviado.clear(); ia._abrir = red([ant(uso), ant({"type": "text", "text": "fin"})])
+m = Msg(); ai.execute(ps, m)
+assert enviado[0][0] == "https://api.anthropic.com/v1/messages" and enviado[0][1]["x-api-key"] == "sk-secreta" and len(enviado[0][2]["messages"]) > 1
+assert "hola 4" in enviado[1][2]["messages"][-1]["content"][0]["content"]
+ia._abrir = red([(401, {"error": {"message": "invalid key sk-secreta"}})])
+m = Msg()
+try:
+    ai.execute(ps, m); raise SystemExit("debia fallar")
+except RuntimeError as exc:
+    assert "401" in str(exc) and "sk-secreta" not in str(exc) and "***" in str(exc)
+p["clave"].value = None; os.environ.pop("ANTHROPIC_API_KEY", None)
+m = Msg()
+try:
+    ai.execute(ps, m); raise SystemExit("debia fallar")
+except RuntimeError as exc:
+    assert "Falta la API key" in str(exc)
+print("9 OK asistente (Claude, codigo con permiso, errores)")
+
+# claves cifradas (cifrado simulado) y URL base protegida
+r = os.path.join(TMP, "c.json")
+ia.guardar_clave(r, "openai", "sk-abc", cifrar=lambda b: b[::-1])
+assert "sk-abc" not in open(r).read() and ia.buscar_clave(r, "openai", descifrar=lambda b: b[::-1]) == "sk-abc"
+for prov, url in (("openai", "https://otro.example/v1"), ("custom", "http://malo.example/v1")):
+    try:
+        ia.Cliente(prov, "k", url); raise SystemExit("debia fallar")
+    except ia.ApiError:
+        pass
+ia.Cliente("ollama")
+print("10 OK claves y URL base")
 print("ALL PASSED")

@@ -5,6 +5,7 @@ Usa el mismo núcleo (`sigeo_core`, `datagua_core`, `iearth_core`, `soilgrids_co
 
 | Herramienta | Qué hace |
 |---|---|
+| Asistente IA | Pides en lenguaje normal; el modelo que elijas consulta el mapa y usa las demás herramientas (y ArcPy, si lo permites). |
 | SIGEO RD: listar capas | Lista las capas del servicio ArcGIS público del SIGEO RD (Ministerio de Medio Ambiente). |
 | SIGEO RD: descargar capas | Marca una o varias capas → una clase de entidades por capa en la geodatabase, añadidas al mapa; filtro por región y, con una sola capa, por atributos. |
 | DATAGUA: estaciones y curvas IDF | KML público de DATAGUA → una clase de entidades por carpeta y tipo de geometría, en una geodatabase. |
@@ -28,10 +29,18 @@ La red debe poder llegar a: `arcgis.ambiente.gob.do`, `www.google.com` / `mymaps
 - **DATAGUA**: Caudagua y Máximas Diarias no tienen API y no se incluyen. Elige una geodatabase (los nombres de campo no caben en shapefile).
 - **iEarth**: bájalos tú con tu cuenta; luego usa *Mosaic To New Raster* y *Clip Raster* de Pro.
 
+## Asistente IA
+- Proveedores: Claude, DeepSeek, OpenAI, Gemini, Qwen, Meta, Groq, OpenRouter, Ollama (local) o una URL compatible con OpenAI. Cada uno (menos Ollama) necesita su API key y cobra su uso.
+- **Clave:** escríbela una vez con *Recordar* marcado (se guarda cifrada con Windows en `~\rd_datos_arcgis\claves.json`) o define la variable de entorno (`ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`…). El historial de geoprocesamiento de Pro puede conservar lo escrito en el campo; la variable de entorno evita eso.
+- **Qué se envía al proveedor:** tu pedido, nombres de capas y campos, las filas que el modelo consulte y los resultados de las herramientas. La conversación queda en `conversacion.json` para *Continuar la conversación anterior*.
+- **Código ArcPy:** desactivado por defecto. Si lo permites, se ejecuta sin pedir confirmación y puede cambiar o borrar datos: trabaja sobre copias.
+- No es un chat: un pedido por ejecución; la respuesta sale en *View Details → Messages*.
+- Red: además de las fuentes de datos, la API del proveedor elegido.
+
 ## Qué está verificado y qué no
 - **Lógica pura** (nombres de campo, tipos, GeoJSON normalizado, tablas de K, USDA 12 clases, URLs, lectura de KML y de las respuestas de cada servidor): probada con las suites del complemento, que ya se verificaron con datos reales desde QGIS (SIGEO RD, SoilGrids Barahona, DATAGUA, GeoNames, iEarth).
 - **La caja con un ArcPy simulado** (`tests/test_pyt.py`): parámetros, validaciones y flujo de cada `execute`.
-- **NO verificado en un ArcGIS Pro real**: `JSON To Features`, `RasterToNumPyArray`/`NumPyArrayToRaster`, la tabla de atributos de los ráster de clases, la simbología por valores únicos y añadir al mapa. Las dos últimas son «mejor esfuerzo» (si fallan, la herramienta sigue y deja los datos en disco). Si algo falla en Pro, copia el mensaje del panel de geoprocesamiento.
+- **NO verificado en un ArcGIS Pro real**: el Asistente IA (solo probado con proveedores y ArcPy simulados), `JSON To Features`, `RasterToNumPyArray`/`NumPyArrayToRaster`, la tabla de atributos de los ráster de clases, la simbología por valores únicos y añadir al mapa. Las dos últimas son «mejor esfuerzo» (si fallan, la herramienta sigue y deja los datos en disco). Si algo falla en Pro, copia el mensaje del panel de geoprocesamiento.
 
 ## Desarrollo
 ```bash

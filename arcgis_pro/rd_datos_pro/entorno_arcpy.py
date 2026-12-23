@@ -115,3 +115,68 @@ def simbologia_clases(capa, campo, colores):
         return True
     except Exception:  # noqa: BLE001
         return False
+
+
+# ---------------------------------------------------------------- Asistente IA: mapa, tablas y codigo
+def geodatabase_por_defecto():
+    try:
+        return arcpy.mp.ArcGISProject("CURRENT").defaultGeodatabase
+    except Exception:  # noqa: BLE001
+        return getattr(arcpy.env, "workspace", None)
+
+
+def _capas_del_mapa():
+    mapa = arcpy.mp.ArcGISProject("CURRENT").activeMap
+    if mapa is None:
+        raise RuntimeError("No hay un mapa activo: abre un mapa en ArcGIS Pro.")
+    return [c for c in mapa.listLayers() if not c.isGroupLayer and not c.isBasemapLayer]
+
+
+def _capa(nombre):
+    capas = _capas_del_mapa()
+    for c in capas:
+        if c.name == nombre:
+            return c
+    raise RuntimeError("No hay una capa '%s' en el mapa. Capas: %s" % (nombre, ", ".join(c.name for c in capas)))
+
+
+def listar_capas_mapa():
+    salida = []
+    for c in _capas_del_mapa():
+        info = {"nombre": c.name}
+        try:
+            d = arcpy.Describe(c)
+            info["tipo"] = getattr(d, "shapeType", None) or d.dataType
+            sr = getattr(d, "spatialReference", None)
+            info["crs"] = getattr(sr, "name", None)
+            if c.isFeatureLayer:
+                info["entidades"] = int(str(arcpy.management.GetCount(c)[0]))
+                info["campos"] = [f.name for f in arcpy.ListFields(c)][:40]
+        except Exception as exc:  # noqa: BLE001
+            info["aviso"] = str(exc)[:200]
+        salida.append(info)
+    return json.dumps(salida, ensure_ascii=False)
+
+
+def consultar_tabla(capa, campos=None, where="", limite=20):
+    c = _capa(capa)
+    campos = list(campos or [f.name for f in arcpy.ListFields(c) if f.type != "Geometry"][:15])
+    limite = max(1, min(int(limite or 20), 50))
+    filas, total = [], 0
+    with arcpy.da.SearchCursor(c, campos, where or None) as cursor:
+        for fila in cursor:
+            total += 1
+            if len(filas) < limite:
+                filas.append(dict(zip(campos, fila)))
+    return json.dumps({"capa": capa, "filas_que_cumplen": total, "filas": filas}, ensure_ascii=False, default=str)
+
+
+def ejecutar_codigo(codigo):
+    """Ejecuta ArcPy y devuelve lo impreso. Solo se ofrece al modelo si el usuario marco la casilla."""
+    import contextlib
+    import io
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        exec(compile(codigo, "<asistente>", "exec"), {"arcpy": arcpy, "os": os, "json": json})  # noqa: S102
+    return buf.getvalue() or "Ejecutado sin salida (usa print para ver resultados)."

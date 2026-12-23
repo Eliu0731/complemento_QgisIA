@@ -18,12 +18,12 @@ import arcpy  # noqa: E402
 
 from rd_datos_mcp import herramientas as h  # noqa: E402
 from rd_datos_mcp._nucleo import geodata, soilgrids_core as sc  # noqa: E402
-from rd_datos_pro import comun, entorno_arcpy as ea  # noqa: E402
+from rd_datos_pro import comun, entorno_arcpy as ea, ia  # noqa: E402
 
 # nombres tal como los publica el servicio (verificados el 22-dic-2026); 'SIGEO RD: listar capas' muestra los actuales
 CAPAS_SIGEO = ["Areas_Protegidas", "Zonas_de_vida", "Provincias", "Lagunas", "Presas", "mangles", "mangles_coral", "arrecife", "dunas", "Estuarios", "inundaciones",
                "Potencial_eolico", "Asoc_suelos", "Capacidad_Product", "reptiles"]
-ERRORES = (h.HerramientaError, comun.EntradaError, sc.SoilgridsError)
+ERRORES = (h.HerramientaError, comun.EntradaError, sc.SoilgridsError, ia.ApiError)
 
 
 def _param(nombre, etiqueta, tipo, direccion="Input", obligatorio=True, multiple=False, lista=None, defecto=None):
@@ -88,7 +88,7 @@ class Toolbox(object):
         self.label = "RD Datos"
         self.alias = "rd_datos"
         self.description = "Datos abiertos de Republica Dominicana: SIGEO RD, DATAGUA, GeoNames, SoilGrids e iEarth."
-        self.tools = [SigeoCapas, SigeoRD, Datagua, GeoNames, SoilGrids, IearthBuscar]
+        self.tools = [AsistenteIA, SigeoCapas, SigeoRD, Datagua, GeoNames, SoilGrids, IearthBuscar]
 
 
 class _Base(object):
@@ -376,5 +376,168 @@ class IearthBuscar(_Base):
             anios = [a.strip() for a in _texto(p, "anios").replace(",", ";").split(";") if a.strip()]
             res = h.iearth_buscar(bbox, anios, carpeta=_texto(p, "carpeta"))
             _informe(messages, "iEarth: mosaicos que cubren la region", res, ["mosaicos_totales", "faltan_por_descargar", "tamano_total_mb", "lista_archivos", "como_descargar", "siguiente"])
+
+        _ejecutar(messages, trabajo)
+
+
+# ---------------------------------------------------------------- Asistente IA
+class _Valor(object):
+    """Parametro simulado para que el asistente llame a las herramientas de la caja."""
+
+    def __init__(self, nombre, valor):
+        self.name, self.value = nombre, valor
+
+    @property
+    def valueAsText(self):
+        if self.value is None:
+            return None
+        return ";".join(str(v) for v in self.value) if isinstance(self.value, (list, tuple)) else str(self.value)
+
+
+class _Recoge(object):
+    def __init__(self):
+        self.lineas = []
+
+    def addMessage(self, t):
+        self.lineas.append(str(t))
+
+    def addWarningMessage(self, t):
+        self.lineas.append("AVISO: %s" % t)
+
+    def addErrorMessage(self, t):
+        self.lineas.append("ERROR: %s" % t)
+
+
+class _Region(object):
+    spatialReference = None
+
+    def __init__(self, bbox):
+        if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+            raise comun.EntradaError("bbox debe ser [oeste, sur, este, norte].")
+        self.XMin, self.YMin, self.XMax, self.YMax = [float(v) for v in bbox]
+
+
+def _correr(clase, valores):
+    recoge = _Recoge()
+    clase().execute([_Valor(k, v) for k, v in valores.items()], recoge)
+    return "\n".join(recoge.lineas)
+
+
+_BBOX = {"type": "array", "items": {"type": "number"}, "description": "[oeste, sur, este, norte] en WGS 84"}
+_TXT = {"type": "string"}
+HERRAMIENTAS_IA = [
+    ia.herramienta("listar_capas_mapa", "Capas del mapa activo de ArcGIS Pro: nombre, tipo, CRS, numero de entidades y campos."),
+    ia.herramienta("consultar_tabla", "Lee filas de la tabla de una capa del mapa (maximo 50) y cuenta las que cumplen el filtro.",
+                   {"capa": _TXT, "campos": {"type": "array", "items": _TXT}, "where": _TXT, "limite": {"type": "integer"}}, ["capa"]),
+    ia.herramienta("sigeo_capas", "Lista las capas publicas del SIGEO RD (Ministerio de Medio Ambiente)."),
+    ia.herramienta("sigeo_descargar", "Descarga capas del SIGEO RD a la geodatabase y las anade al mapa. Sin bbox baja todo el pais.",
+                   {"capas": {"type": "array", "items": _TXT}, "bbox": _BBOX, "where": _TXT}, ["capas"]),
+    ia.herramienta("geonames_buscar", "Puntos de nombres geograficos (GeoNames) a la geodatabase. clase: P pueblos, T montanas, H rios. Exige algun filtro.",
+                   {"pais": _TXT, "consulta": _TXT, "clase": _TXT, "codigo": _TXT, "bbox": _BBOX, "limite": {"type": "integer"}}),
+    ia.herramienta("datagua_descargar", "Estaciones de medicion ('estaciones') o con curvas IDF ('curvas_idf') de DATAGUA.", {"capa": _TXT, "bbox": _BBOX}, ["capa"]),
+    ia.herramienta("soilgrids", "Textura del suelo SoilGrids 250 m como raster. producto: 'textura' (clases USDA) o 'porcentaje' (arena, limo, arcilla). Maximo 6 x 6 grados.",
+                   {"producto": _TXT, "bbox": _BBOX, "profundidades": {"type": "array", "items": _TXT, "description": "p. ej. 0-5cm, 5-15cm, 15-30cm"}}, ["bbox"]),
+]
+HERRAMIENTA_CODIGO = ia.herramienta("ejecutar_arcpy", "Ejecuta codigo Python con arcpy dentro de ArcGIS Pro y devuelve lo impreso con print.", {"codigo": _TXT}, ["codigo"])
+
+
+def _ejecutor(espacio, permitir_codigo):
+    def ejecutar(nombre, a):
+        region = _Region(a["bbox"]) if a.get("bbox") else None
+        if nombre == "listar_capas_mapa":
+            return ea.listar_capas_mapa()
+        if nombre == "consultar_tabla":
+            return ea.consultar_tabla(a.get("capa"), a.get("campos"), a.get("where", ""), a.get("limite", 20))
+        if nombre == "sigeo_capas":
+            return _correr(SigeoCapas, {})
+        if nombre == "sigeo_descargar":
+            return _correr(SigeoRD, {"capas": a.get("capas"), "region": region, "where": a.get("where"), "espacio": espacio, "prefijo": "sigeo"})
+        if nombre == "geonames_buscar":
+            destino = ea.destino_unico(comun.nombre_salida("geonames", a.get("clase") or a.get("codigo") or a.get("consulta")), espacio)
+            texto = _correr(GeoNames, {"pais": a.get("pais") or "DO", "consulta": a.get("consulta"), "clase": a.get("clase"), "codigo": a.get("codigo"), "admin1": None,
+                                       "poblacion_min": None, "region": region, "limite": a.get("limite") or 500, "salida": destino})
+            ea.agregar_al_mapa(destino)
+            return texto + "\nSalida: " + destino
+        if nombre == "datagua_descargar":
+            return _correr(Datagua, {"capa": a.get("capa"), "region": region, "carpetas": None, "espacio": espacio, "prefijo": "datagua"})
+        if nombre == "soilgrids":
+            modo = "Arena, limo y arcilla (%)" if str(a.get("producto", "")).startswith("porc") else "Clases de textura USDA"
+            return _correr(SoilGrids, {"modo": modo, "region": region, "profundidades": a.get("profundidades") or ["0-5cm"], "estadistico": "mean", "espacio": espacio,
+                                       "prefijo": "SoilGrids", "tabla_k": None, "rangos_k": None})
+        if nombre == "ejecutar_arcpy" and permitir_codigo:
+            return ea.ejecutar_codigo(a.get("codigo") or "")
+        raise comun.EntradaError("Herramienta no disponible: %s" % nombre)
+
+    return ejecutar
+
+
+class AsistenteIA(_Base):
+    def __init__(self):
+        self.label = "Asistente IA"
+        self.description = ("Pide en lenguaje normal: el modelo que elijas consulta las capas del mapa y usa las herramientas de datos de esta caja. "
+                            "Se envian al proveedor elegido tu pedido, nombres de capas y campos y las filas que consulte (con Ollama todo queda en tu equipo). "
+                            "El uso lo cobra cada proveedor. Si permites ejecutar codigo, el modelo puede modificar o borrar datos sin pedir confirmacion.")
+
+    def getParameterInfo(self):
+        d = ia.PROVIDERS["anthropic"]
+        espacio = _param("espacio", "Geodatabase de salida", "DEWorkspace")
+        espacio.value = ea.geodatabase_por_defecto()
+        return [_param("proveedor", "Proveedor", "GPString", lista=ia.etiquetas(), defecto=d["label"]),
+                _param("modelo", "Modelo", "GPString", obligatorio=False, lista=d["models"], defecto=d["models"][0]),
+                _param("otro_modelo", "Otro modelo (escribe su id; manda sobre la lista)", "GPString", obligatorio=False),
+                _param("pedido", "Que quieres hacer", "GPString"),
+                _param("clave", "API key (solo la primera vez si marcas Recordar)", "GPStringHidden", obligatorio=False),
+                _param("recordar", "Recordar la clave en este equipo (cifrada con Windows)", "GPBoolean", obligatorio=False, defecto=True),
+                _param("continuar", "Continuar la conversacion anterior", "GPBoolean", obligatorio=False, defecto=False),
+                _param("permitir_codigo", "Permitir que ejecute codigo ArcPy (puede cambiar o borrar datos)", "GPBoolean", obligatorio=False, defecto=False),
+                espacio,
+                _param("url_base", "URL base (solo Qwen, Ollama o Personalizado)", "GPString", obligatorio=False)]
+
+    def updateParameters(self, parametros):
+        p = _por_nombre(parametros)
+        if not p["proveedor"].valueAsText:
+            return
+        try:
+            modelos = ia.PROVIDERS[ia.id_de_etiqueta(p["proveedor"].valueAsText)]["models"]
+        except ia.ApiError:
+            return
+        if list(p["modelo"].filter.list) != list(modelos):
+            p["modelo"].filter.list = list(modelos)
+            p["modelo"].value = modelos[0] if modelos else None
+
+    def updateMessages(self, parametros):
+        p = _por_nombre(parametros)
+        ws = p["espacio"].valueAsText
+        if ws and not ea.es_gdb(ws):
+            p["espacio"].setErrorMessage("Elige una geodatabase (.gdb).")
+
+    def execute(self, parametros, messages):
+        p = _por_nombre(parametros)
+
+        def trabajo():
+            proveedor = ia.id_de_etiqueta(_texto(p, "proveedor"))
+            modelo = _texto(p, "otro_modelo") or _texto(p, "modelo")
+            if not modelo:
+                raise comun.EntradaError("Elige un modelo o escribe su id en 'Otro modelo'.")
+            base = os.environ["RD_DATOS_DIR"]
+            os.makedirs(base, exist_ok=True)
+            claves, charla = os.path.join(base, "claves.json"), os.path.join(base, "conversacion.json")
+            escrita = str(p["clave"].value or "").strip()
+            cliente = ia.Cliente(proveedor, ia.buscar_clave(claves, proveedor, escrita), _texto(p, "url_base"))
+            codigo = bool(p["permitir_codigo"].value)
+            historial = ia.cargar_conversacion(charla, proveedor, modelo) if p["continuar"].value else []
+            messages.addMessage("%s / %s%s" % (cliente.info["label"], modelo, " (continua la conversacion)" if historial else ""))
+            texto, mensajes, usos = ia.conversar(
+                cliente, modelo, _texto(p, "pedido"), HERRAMIENTAS_IA + ([HERRAMIENTA_CODIGO] if codigo else []),
+                _ejecutor(p["espacio"].valueAsText, codigo), historial=historial, sistema=ia.SISTEMA + (ia.CON_CODIGO if codigo else ia.SIN_CODIGO),
+                avisar=messages.addMessage, cancelado=lambda: bool(getattr(arcpy.env, "isCancelled", False)))
+            messages.addMessage("\n===== RESPUESTA =====\n" + texto)
+            messages.addMessage("Tokens: %d de entrada, %d de salida." % (usos["input_tokens"], usos["output_tokens"]))
+            ia.guardar_conversacion(charla, proveedor, modelo, mensajes)
+            if escrita and p["recordar"].value:
+                try:
+                    ia.guardar_clave(claves, proveedor, escrita)
+                except ia.ApiError as exc:
+                    messages.addWarningMessage(str(exc))
 
         _ejecutar(messages, trabajo)
