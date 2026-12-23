@@ -116,7 +116,11 @@ def one_indicador(ind, filtros=None, ultimo=False):
     if geo is None:
         avisos.append("No tiene dimension territorial con capa de limites: solo se guardo la tabla CSV.")
         return out
-    cols, tabla, info = po.pivot(filas, geo["id"], dims)
+    try:
+        cols, tabla, info = po.pivot(filas, geo["id"], dims)
+    except po.PortalError as exc:
+        detalle = " | ".join("%s: %s" % (d["nombre"], ", ".join(str(x) for x in d["ejemplos"])) for d in po.describe_dims(dims, mapa, sample=8))
+        raise po.PortalError("%s Escribe en 'Filtros' una de estas dimensiones, como Nombre=valor. %s" % (exc, detalle))
     feats, stats = po.join_features(_wfs_one(mapa[geo["id"]]["capa"]), cols, tabla, auto_drop=True)
     if not stats["unidos"]:
         raise po.PortalError("Los territorios del indicador no coinciden con la capa de limites; la tabla quedo en " + csv_ruta)
