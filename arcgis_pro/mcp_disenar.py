@@ -54,8 +54,7 @@ def trabajo_componer(o):
         os.makedirs(os.path.dirname(gdb), exist_ok=True)
         proyecto = arcpy.mp.ArcGISProject(copia)
         o.update(recetas.preparar(proyecto, r, dentro(os.path.join(os.path.dirname(original), r["datos"])), gdb))
-        proyecto.save()
-        del proyecto
+        o["aprx_abierto"] = proyecto   # el mismo objeto compone y guarda: abrirlo dos veces impide guardar
 
     def rectangulo(e, sr):
         destino = arcpy.CreateUniqueName("ubicacion_marco", gdb)

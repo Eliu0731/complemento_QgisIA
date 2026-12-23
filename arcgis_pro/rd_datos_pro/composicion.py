@@ -58,7 +58,7 @@ def escala_redonda(escala):
 def componer(op, avisar, advertir):
     """op: titulo, subtitulo, papel, extension (arcpy Extent o None), capa_encuadre, ubicacion_pais, ubicacion_local, autor, fuente,
     fecha, proyecto, codigo, logos (rutas), tabla, campos, formato ('PDF'|'PNG'|''), carpeta, gdb, rectangulo(extension, sr) -> ruta de clase."""
-    aprx = arcpy.mp.ArcGISProject(op.get("aprx") or "CURRENT")   # con ruta: proceso aparte (mcp_disenar.py)
+    aprx = op.get("aprx_abierto") or arcpy.mp.ArcGISProject(op.get("aprx") or "CURRENT")   # con ruta: proceso aparte (mcp_disenar.py)
     mapas = aprx.listMaps()
     if op.get("mapa"):
         mapas = [m for m in mapas if m.name == op["mapa"]]
