@@ -18,12 +18,12 @@ import arcpy  # noqa: E402
 
 from rd_datos_mcp import herramientas as h  # noqa: E402
 from rd_datos_mcp._nucleo import geodata, soilgrids_core as sc  # noqa: E402
-from rd_datos_pro import comun, entorno_arcpy as ea, ia  # noqa: E402
+from rd_datos_pro import comun, entorno_arcpy as ea, fuentes_rd as rd, ia  # noqa: E402
 
 # nombres tal como los publica el servicio (verificados el 22-dic-2026); 'SIGEO RD: listar capas' muestra los actuales
 CAPAS_SIGEO = ["Areas_Protegidas", "Zonas_de_vida", "Provincias", "Lagunas", "Presas", "mangles", "mangles_coral", "arrecife", "dunas", "Estuarios", "inundaciones",
                "Potencial_eolico", "Asoc_suelos", "Capacidad_Product", "reptiles"]
-ERRORES = (h.HerramientaError, comun.EntradaError, sc.SoilgridsError, ia.ApiError)
+ERRORES = (h.HerramientaError, comun.EntradaError, sc.SoilgridsError, ia.ApiError) + rd.ERRORES
 
 
 def _param(nombre, etiqueta, tipo, direccion="Input", obligatorio=True, multiple=False, lista=None, defecto=None):
@@ -88,7 +88,7 @@ class Toolbox(object):
         self.label = "RD Datos"
         self.alias = "rd_datos"
         self.description = "Datos abiertos de Republica Dominicana: SIGEO RD, DATAGUA, GeoNames, SoilGrids e iEarth."
-        self.tools = [AsistenteIA, SigeoCapas, SigeoRD, Datagua, GeoNames, SoilGrids, IearthBuscar]
+        self.tools = [AsistenteIA, SigeoCapas, SigeoRD, Datagua, GeoNames, SoilGrids, IearthBuscar, OneBuscar, OneDescargar, Mineria, Parcelario, Siuben, Iderd, HojasGeologia, HojasTopograficas]
 
 
 class _Base(object):
@@ -380,6 +380,277 @@ class IearthBuscar(_Base):
         _ejecutar(messages, trabajo)
 
 
+# ---------------------------------------------------------------- Republica Dominicana
+def _espacio():
+    p = _param("espacio", "Geodatabase de salida", "DEWorkspace")
+    p.value = ea.geodatabase_por_defecto()
+    return p
+
+
+def _validar_gdb(parametro):
+    if parametro.valueAsText and not ea.es_gdb(parametro.valueAsText):
+        parametro.setErrorMessage("Elige una geodatabase (.gdb).")
+
+
+def _cargar(messages, archivo, espacio, *partes):
+    destino = ea.destino_unico(comun.nombre_salida(*partes)[:60], espacio)
+    n = ea.geojson_a_clase(ea.leer_geojson(archivo), destino, "rd")
+    ea.agregar_al_mapa(destino)
+    messages.addMessage("%s -> %s (%d entidades)" % (partes[-1], destino, n))
+    return destino
+
+
+def _lineas(messages, titulo, filas, formato):
+    messages.addMessage("%s (%d):" % (titulo, len(filas)))
+    for f in filas:
+        messages.addMessage("  " + formato % f)
+
+
+class OneBuscar(_Base):
+    def __init__(self):
+        self.label = "ONE: buscar indicadores y capas"
+        self.description = "Busca en el Portal Geoestadistico de la ONE indicadores (con su id) y capas geograficas (con su nombre)."
+
+    def getParameterInfo(self):
+        return [_param("consulta", "Buscar (p. ej. pobreza provincia)", "GPString")]
+
+    def execute(self, parametros, messages):
+        p = _por_nombre(parametros)
+
+        def trabajo():
+            r = rd.one_buscar(_texto(p, "consulta"))
+            _lineas(messages, "Indicadores", r["indicadores"], "id %(id)s: %(titulo)s [%(tema)s]")
+            _lineas(messages, "Capas", r["capas"], "%(capa)s: %(titulo)s")
+            messages.addMessage("Usa el id o el nombre en 'ONE: descargar'. Fuente: " + r["cita"])
+
+        _ejecutar(messages, trabajo)
+
+
+class OneDescargar(_Base):
+    def __init__(self):
+        self.label = "ONE: descargar indicador o capa"
+        self.description = ("Descarga un indicador de la ONE unido a sus limites (provincias, municipios...) o una capa geografica del portal. "
+                            "Indica el id del indicador O el nombre de la capa (mira 'ONE: buscar').")
+
+    def getParameterInfo(self):
+        return [_param("indicador", "Id del indicador", "GPLong", obligatorio=False),
+                _param("capa", "Nombre de la capa (p. ej. geonode:...)", "GPString", obligatorio=False),
+                _param("filtros", "Filtros del indicador (opcional; p. ej. Sexo=Mujeres; Anos=2022)", "GPString", obligatorio=False),
+                _param("ultimo", "Solo el ultimo periodo", "GPBoolean", obligatorio=False, defecto=True),
+                _param("region", "Region (solo para capas; opcional)", "GPExtent", obligatorio=False),
+                _espacio()]
+
+    def updateMessages(self, parametros):
+        p = _por_nombre(parametros)
+        if bool(p["indicador"].value) == bool(p["capa"].valueAsText):
+            p["capa"].setErrorMessage("Indica el id de un indicador o el nombre de una capa (uno de los dos).")
+        _validar_region(p["region"])
+        _validar_gdb(p["espacio"])
+
+    def execute(self, parametros, messages):
+        p = _por_nombre(parametros)
+
+        def trabajo():
+            espacio = p["espacio"].valueAsText
+            if p["indicador"].value:
+                filtros = {}
+                for parte in [x for x in _texto(p, "filtros").split(";") if x.strip()]:
+                    if "=" not in parte:
+                        raise comun.EntradaError("Filtro mal escrito '%s': usa Dimension=valor." % parte.strip())
+                    k, v = parte.split("=", 1)
+                    filtros.setdefault(k.strip(), []).extend(x.strip() for x in v.split(",") if x.strip())
+                r = rd.one_indicador(p["indicador"].value, filtros, bool(p["ultimo"].value))
+                if r["archivo"]:
+                    _cargar(messages, r["archivo"], espacio, "one", r["nombre"])
+                    for campo, etiqueta in r["columnas"].items():
+                        messages.addMessage("  campo %s = %s" % (campo, etiqueta))
+                messages.addMessage("Unidad: %s. Tabla completa: %s" % (r.get("unidad"), r["csv"]))
+                for a in r["avisos"]:
+                    messages.addWarningMessage(a)
+            elif _texto(p, "capa"):
+                r = rd.one_capa(_texto(p, "capa"), ea.extent_a_bbox(p["region"].value))
+                _cargar(messages, r["archivo"], espacio, "one", r["nombre"])
+            else:
+                raise comun.EntradaError("Indica el id de un indicador o el nombre de una capa.")
+            messages.addMessage("Fuente: " + r["cita"])
+
+        _ejecutar(messages, trabajo)
+
+
+class Mineria(_Base):
+    def __init__(self):
+        self.label = "Catastro minero: descargar"
+        self.description = "Capas del Catastro Minero de la DGM (concesiones, solicitudes, reservas...). Puedes marcar grupos o capas y filtrar por region, titular o mineral. Informativo, no certifica."
+
+    def getParameterInfo(self):
+        return [_param("capas", "Capas o grupos", "GPString", multiple=True, lista=rd.mineria_opciones()),
+                _param("region", "Region (extension; vacia = todo el pais)", "GPExtent", obligatorio=False),
+                _param("titular", "Titular (contiene, opcional)", "GPString", obligatorio=False),
+                _param("mineral", "Mineral (contiene, opcional)", "GPString", obligatorio=False),
+                _espacio()]
+
+    def updateMessages(self, parametros):
+        _validar_region(parametros[1])
+        _validar_gdb(parametros[4])
+
+    def execute(self, parametros, messages):
+        p = _por_nombre(parametros)
+
+        def trabajo():
+            r = rd.mineria_descargar(_lista(p, "capas"), ea.extent_a_bbox(p["region"].value), _texto(p, "titular"), _texto(p, "mineral"))
+            for c in r["capas"]:
+                _cargar(messages, c["archivo"], p["espacio"].valueAsText, "mineria", c["nombre"])
+            for a in r["avisos"]:
+                messages.addWarningMessage(a)
+            messages.addMessage("Fuente: " + r["cita"])
+
+        _ejecutar(messages, trabajo)
+
+
+class Parcelario(_Base):
+    def __init__(self):
+        self.label = "Registro Inmobiliario: parcelario (WMS)"
+        self.description = ("Anade al mapa el WMS publico del parcelario del Registro Inmobiliario (imagen, sin tabla). La consulta y descarga de parcelas la protege una verificacion "
+                            "que debes hacer tu mismo en el visor: esta herramienta no la evita.")
+
+    def getParameterInfo(self):
+        return []
+
+    def execute(self, parametros, messages):
+        def trabajo():
+            url = rd.ct.RI_WMS
+            capa = ea.agregar_wms(url)
+            if capa is None:
+                messages.addWarningMessage("No pude anadirlo solo. En Pro: Insert > Connections > New WMS Server y pega " + url)
+            else:
+                messages.addMessage("WMS anadido. Despliegalo en Contents y deja encendidas las capas que quieras:")
+            for l in rd.ct.RI_LAYERS:
+                messages.addMessage("  %s (%s)" % (l["nombre"], l["typename"]))
+            messages.addMessage("Visor oficial: %s. La informacion es referencial." % rd.ct.RI_VIEWER)
+
+        _ejecutar(messages, trabajo)
+
+
+class Siuben(_Base):
+    def __init__(self):
+        self.label = "SIUBEN: buscar y descargar"
+        self.description = "Datos abiertos del SIUBEN (ArcGIS Hub). Sin 'conjunto' lista los que coinciden con la busqueda; con su id o titulo lo descarga."
+
+    def getParameterInfo(self):
+        return [_param("consulta", "Buscar (opcional; p. ej. pobreza provincia)", "GPString", obligatorio=False),
+                _param("conjunto", "Conjunto a descargar (id o titulo)", "GPString", obligatorio=False),
+                _param("region", "Region (opcional)", "GPExtent", obligatorio=False),
+                _espacio()]
+
+    def updateMessages(self, parametros):
+        _validar_region(parametros[2])
+        _validar_gdb(parametros[3])
+
+    def execute(self, parametros, messages):
+        p = _por_nombre(parametros)
+
+        def trabajo():
+            if _texto(p, "conjunto"):
+                r = rd.siuben_descargar(_texto(p, "conjunto"), ea.extent_a_bbox(p["region"].value))
+                _cargar(messages, r["archivo"], p["espacio"].valueAsText, "siuben", r["nombre"])
+            else:
+                r = rd.siuben_buscar(_texto(p, "consulta"))
+                _lineas(messages, "Conjuntos (%d en total)" % r["total"], r["conjuntos"], "%(id)s: %(titulo)s")
+            messages.addMessage("Fuente: " + r["cita"])
+
+        _ejecutar(messages, trabajo)
+
+
+class Iderd(_Base):
+    def __init__(self):
+        self.label = "IDERD / SINI: capas oficiales (WFS)"
+        self.description = "Geoservicios de la IDERD y el SINI. Sin 'capa' lista las disponibles; con su nombre (espacio:nombre) la descarga."
+
+    def getParameterInfo(self):
+        return [_param("servicio", "Servicio", "GPString", lista=["iderd", "sini"], defecto="iderd"),
+                _param("consulta", "Buscar capas (opcional)", "GPString", obligatorio=False),
+                _param("capa", "Capa a descargar (espacio:nombre)", "GPString", obligatorio=False),
+                _param("region", "Region (opcional)", "GPExtent", obligatorio=False),
+                _espacio()]
+
+    def updateMessages(self, parametros):
+        _validar_region(parametros[3])
+        _validar_gdb(parametros[4])
+
+    def execute(self, parametros, messages):
+        p = _por_nombre(parametros)
+
+        def trabajo():
+            if _texto(p, "capa"):
+                r = rd.ide_descargar(_texto(p, "servicio"), _texto(p, "capa"), ea.extent_a_bbox(p["region"].value))
+                _cargar(messages, r["archivo"], p["espacio"].valueAsText, _texto(p, "servicio"), r["nombre"])
+                if r.get("en_servicio") and r["en_servicio"] > r["entidades"]:
+                    messages.addWarningMessage("Se descargaron %d de %d: acota con la region." % (r["entidades"], r["en_servicio"]))
+            else:
+                r = rd.ide_capas(_texto(p, "servicio"), _texto(p, "consulta"))
+                _lineas(messages, "Capas (%d de %d)" % (r["coinciden"], r["total"]), r["capas"], "%(capa)s: %(titulo)s")
+            messages.addMessage("Fuente: " + r["cita"])
+
+        _ejecutar(messages, trabajo)
+
+
+class _Hojas(_Base):
+    familia = "sgn"
+
+    def getParameterInfo(self):
+        return [_param("consulta", "Nombre de la hoja (opcional)", "GPString", obligatorio=False),
+                _param("region", "Region (opcional)", "GPExtent", obligatorio=False),
+                _param("codigos", "Hojas a descargar (codigos como 6072-IV; separados por ;)", "GPString", obligatorio=False),
+                _param("convertir", "Convertir a GeoTIFF y anadir al mapa", "GPBoolean", obligatorio=False, defecto=True)]
+
+    def updateMessages(self, parametros):
+        _validar_region(parametros[1])
+
+    def execute(self, parametros, messages):
+        p = _por_nombre(parametros)
+
+        def trabajo():
+            codigos = [c.strip() for c in _texto(p, "codigos").split(";") if c.strip()]
+            bbox = ea.extent_a_bbox(p["region"].value)
+            sel = rd.hojas(self.familia, _texto(p, "consulta"), bbox, codigos)
+            cita = rd.dm.CITA_NGA if self.familia == "topo" else rd.dm.CITA_SGN
+            if not codigos:
+                _lineas(messages, "Hojas", sel[:80], "%(codigo)s %(nombre)s")
+                messages.addMessage("Para descargar, escribe sus codigos (maximo %d por vez). Fuente: %s" % (rd.dm.MAX_SHEETS, cita))
+                return
+            if len(sel) > rd.dm.MAX_SHEETS:
+                raise comun.EntradaError("Son %d hojas; maximo %d por vez." % (len(sel), rd.dm.MAX_SHEETS))
+            for hoja in sel:
+                pdf = rd.descargar_hoja(self.familia, hoja)
+                messages.addMessage("%s %s -> %s" % (hoja["codigo"], hoja["nombre"], pdf))
+                if p["convertir"].value:
+                    try:
+                        tif = ea.pdf_a_tiff(pdf)
+                        ea.agregar_al_mapa(tif)
+                        messages.addMessage("  GeoTIFF: " + tif)
+                    except Exception as exc:  # noqa: BLE001
+                        messages.addWarningMessage("No pude convertirla (%s). El PDF queda en disco." % exc)
+            messages.addMessage("Fuente: " + cita)
+
+        _ejecutar(messages, trabajo)
+
+
+class HojasGeologia(_Hojas):
+    familia = "sgn"
+
+    def __init__(self):
+        self.label = "SGN: geologia 1:50.000"
+        self.description = "Hojas del mapa geologico 1:50.000 del Servicio Geologico Nacional. Lista por nombre o region y descarga por codigo."
+
+
+class HojasTopograficas(_Hojas):
+    familia = "topo"
+
+    def __init__(self):
+        self.label = "Hojas topograficas 1:50.000"
+        self.description = "Hojas topograficas E733 (NGA), copia de la tienda del USGS. Lista por nombre o region y descarga por codigo."
+
+
 # ---------------------------------------------------------------- Asistente IA
 class _Valor(object):
     """Parametro simulado para que el asistente llame a las herramientas de la caja."""
@@ -438,6 +709,19 @@ HERRAMIENTAS_IA = [
     ia.herramienta("soilgrids", "Textura del suelo SoilGrids 250 m como raster. producto: 'textura' (clases USDA) o 'porcentaje' (arena, limo, arcilla). Maximo 6 x 6 grados.",
                    {"producto": _TXT, "bbox": _BBOX, "profundidades": {"type": "array", "items": _TXT, "description": "p. ej. 0-5cm, 5-15cm, 15-30cm"}}, ["bbox"]),
 ]
+HERRAMIENTAS_IA += [
+    ia.herramienta("one_buscar", "Busca indicadores (id) y capas en el Portal Geoestadistico de la ONE (provincias, municipios, poblacion, pobreza...).", {"consulta": _TXT}, ["consulta"]),
+    ia.herramienta("one_descargar", "Descarga de la ONE un indicador (indicador=id, unido a sus limites) o una capa (capa=nombre) a la geodatabase.",
+                   {"indicador": {"type": "integer"}, "capa": _TXT, "filtros": {"type": "string", "description": "Dimension=valor; ..."}, "ultimo": {"type": "boolean"}, "bbox": _BBOX}),
+    ia.herramienta("mineria_descargar", "Catastro minero (DGM). capas: grupos o claves (%s)." % ", ".join(rd.mineria_opciones()[:12]),
+                   {"capas": {"type": "array", "items": _TXT}, "bbox": _BBOX, "titular": _TXT, "mineral": _TXT}, ["capas"]),
+    ia.herramienta("parcelario_wms", "Anade al mapa el WMS del parcelario del Registro Inmobiliario (solo imagen)."),
+    ia.herramienta("siuben", "Datos abiertos del SIUBEN. Sin conjunto busca; con conjunto (id o titulo) descarga.", {"consulta": _TXT, "conjunto": _TXT, "bbox": _BBOX}),
+    ia.herramienta("iderd", "Capas oficiales WFS de IDERD o SINI. Sin capa lista; con capa (espacio:nombre) descarga.",
+                   {"servicio": {"type": "string", "enum": ["iderd", "sini"]}, "consulta": _TXT, "capa": _TXT, "bbox": _BBOX}),
+    ia.herramienta("hojas", "Hojas 1:50.000: familia 'sgn' (geologia) o 'topo'. Sin codigos lista por consulta o bbox; con codigos descarga (maximo 6).",
+                   {"familia": {"type": "string", "enum": ["sgn", "topo"]}, "consulta": _TXT, "codigos": {"type": "array", "items": _TXT}, "bbox": _BBOX}, ["familia"]),
+]
 HERRAMIENTA_CODIGO = ia.herramienta("ejecutar_arcpy", "Ejecuta codigo Python con arcpy dentro de ArcGIS Pro y devuelve lo impreso con print.", {"codigo": _TXT}, ["codigo"])
 
 
@@ -464,6 +748,22 @@ def _ejecutor(espacio, permitir_codigo):
             modo = "Arena, limo y arcilla (%)" if str(a.get("producto", "")).startswith("porc") else "Clases de textura USDA"
             return _correr(SoilGrids, {"modo": modo, "region": region, "profundidades": a.get("profundidades") or ["0-5cm"], "estadistico": "mean", "espacio": espacio,
                                        "prefijo": "SoilGrids", "tabla_k": None, "rangos_k": None})
+        if nombre == "one_buscar":
+            return _correr(OneBuscar, {"consulta": a.get("consulta")})
+        if nombre == "one_descargar":
+            return _correr(OneDescargar, {"indicador": a.get("indicador"), "capa": a.get("capa"), "filtros": a.get("filtros"), "ultimo": a.get("ultimo", True),
+                                          "region": region, "espacio": espacio})
+        if nombre == "mineria_descargar":
+            return _correr(Mineria, {"capas": a.get("capas"), "region": region, "titular": a.get("titular"), "mineral": a.get("mineral"), "espacio": espacio})
+        if nombre == "parcelario_wms":
+            return _correr(Parcelario, {})
+        if nombre == "siuben":
+            return _correr(Siuben, {"consulta": a.get("consulta"), "conjunto": a.get("conjunto"), "region": region, "espacio": espacio})
+        if nombre == "iderd":
+            return _correr(Iderd, {"servicio": a.get("servicio") or "iderd", "consulta": a.get("consulta"), "capa": a.get("capa"), "region": region, "espacio": espacio})
+        if nombre == "hojas":
+            return _correr(HojasTopograficas if a.get("familia") == "topo" else HojasGeologia,
+                           {"consulta": a.get("consulta"), "region": region, "codigos": a.get("codigos"), "convertir": True})
         if nombre == "ejecutar_arcpy" and permitir_codigo:
             return ea.ejecutar_codigo(a.get("codigo") or "")
         raise comun.EntradaError("Herramienta no disponible: %s" % nombre)
@@ -501,9 +801,14 @@ class AsistenteIA(_Base):
             modelos = ia.PROVIDERS[ia.id_de_etiqueta(p["proveedor"].valueAsText)]["models"]
         except ia.ApiError:
             return
+        proveedor = ia.id_de_etiqueta(p["proveedor"].valueAsText)
+        escrita = str(p["clave"].value or "").strip() if p["clave"].value else ""
+        clave = ia.buscar_clave(os.path.join(os.environ["RD_DATOS_DIR"], "claves.json"), proveedor, escrita)
+        modelos = ia.modelos_de_cuenta(proveedor, clave, p["url_base"].valueAsText or "")
         if list(p["modelo"].filter.list) != list(modelos):
+            actual = p["modelo"].valueAsText
             p["modelo"].filter.list = list(modelos)
-            p["modelo"].value = modelos[0] if modelos else None
+            p["modelo"].value = actual if actual in modelos else (modelos[0] if modelos else None)
 
     def updateMessages(self, parametros):
         p = _por_nombre(parametros)

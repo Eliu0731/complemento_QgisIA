@@ -28,7 +28,7 @@ PROVIDERS = {
         "label": "DeepSeek",
         "kind": "openai",
         "base_url": "https://api.deepseek.com",
-        "models": ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro", "deepseek-chat"],
+        "models": ["deepseek-flash", "deepseek-v4-pro"],
         "key_url": "https://platform.deepseek.com/api_keys",
         "note": (
             "El id deepseek-flash siempre sirve la ultima version de V4.1 Flash (desde el 14-dic-2026, DeepSeek-V4.1-Flash-1214: "

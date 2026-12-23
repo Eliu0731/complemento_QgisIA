@@ -10,7 +10,7 @@ import sys
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DESTINO = os.path.join(RAIZ, "arcgis_pro", "vendor")
-PLUGIN = ("__init__.py", "api_core.py", "providers.py", "geodata.py", "datagua_core.py", "iearth_core.py", "sigeo_core.py", "soilgrids_core.py", "catalog.json")
+PLUGIN = ("__init__.py", "api_core.py", "providers.py", "portalone.py", "catastros.py", "dominicana.py", "geodata.py", "datagua_core.py", "iearth_core.py", "sigeo_core.py", "soilgrids_core.py", "catalog.json")
 MCP = ("__init__.py", "_nucleo.py", "_red.py", "herramientas.py")
 
 

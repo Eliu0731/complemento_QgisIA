@@ -12,6 +12,15 @@ Usa el mismo núcleo (`sigeo_core`, `datagua_core`, `iearth_core`, `soilgrids_co
 | GeoNames: buscar nombres | Pueblos, montañas, ríos… de un país → clase de puntos. La altura de GeoNames no se incluye: léela de un DEM. |
 | SoilGrids: textura del suelo | Arena, limo y arcilla (%) o clases de textura USDA (12) por profundidad; con una tabla de K que **tú** pongas, también K y su reclasificación. |
 | iEarth GAIA: buscar mosaicos | Índice público: qué mosaicos cubren tu región y años, y la lista de los que faltan. No descarga ni usa tu sesión. |
+| ONE: buscar / descargar | Indicadores del Portal Geoestadístico unidos a sus límites, y capas geográficas de la ONE. |
+| Catastro minero: descargar | Concesiones, solicitudes y reservas de la DGM, por región, titular o mineral. |
+| Registro Inmobiliario: parcelario (WMS) | Añade el WMS público de parcelas (solo imagen). No evita la verificación del visor. |
+| SIUBEN: buscar y descargar | Datos abiertos de ArcGIS Hub. |
+| IDERD / SINI: capas oficiales (WFS) | Lista y descarga capas vectoriales oficiales. |
+| SGN: geología 1:50.000 | Lista las hojas y baja el PDF; lo convierte a GeoTIFF con *PDF To TIFF*. |
+| Hojas topográficas 1:50.000 | Igual, con la serie E733 (copia de la tienda del USGS). |
+
+En el Asistente IA, con la clave ya escrita o guardada, la lista **Modelo** se carga desde tu cuenta del proveedor; sin clave o sin red muestra una lista fija.
 
 ## Instalar
 1. Copia la carpeta `arcgis_pro/` completa (con `vendor/`) a una ruta local, p. ej. `C:\Herramientas\arcgis_pro`.

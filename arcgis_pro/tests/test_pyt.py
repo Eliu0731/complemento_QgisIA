@@ -161,7 +161,7 @@ def params(tool):
 
 
 tb = pyt.Toolbox()
-assert [t.__name__ for t in tb.tools] == ["AsistenteIA", "SigeoCapas", "SigeoRD", "Datagua", "GeoNames", "SoilGrids", "IearthBuscar"]
+assert [t.__name__ for t in tb.tools] == ["AsistenteIA", "SigeoCapas", "SigeoRD", "Datagua", "GeoNames", "SoilGrids", "IearthBuscar", "OneBuscar", "OneDescargar", "Mineria", "Parcelario", "Siuben", "Iderd", "HojasGeologia", "HojasTopograficas"]
 for T in tb.tools:
     t = T()
     assert t.label and t.description and t.canRunInBackground is False and t.isLicensed()
@@ -389,4 +389,78 @@ for prov, url in (("openai", "https://otro.example/v1"), ("custom", "http://malo
         pass
 ia.Cliente("ollama")
 print("10 OK claves y URL base")
+# ---------------------------------------------------------------- fuentes dominicanas (red simulada)
+from urllib.parse import parse_qs, urlsplit
+
+rd = pyt.rd
+pedidos = []
+FIG = [pol(nombre="A"), pol(nombre="B")]
+
+
+def falsa(url, hosts, max_mb=50, timeout=120, headers=None, cuerpo=None, a_archivo=None):
+    pedidos.append(url)
+    assert urlsplit(url).scheme == "https" and urlsplit(url).hostname in ({hosts} if isinstance(hosts, str) else set(hosts)), url
+    q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+    if a_archivo:
+        with open(a_archivo, "wb") as fh:
+            fh.write(b"%PDF-1.4" + b"0" * 2000)
+        return a_archivo
+    if "mineria.gob.do" in url:
+        return json.dumps({"type": "FeatureCollection", "features": [pol(Parties="Falcondo", Name="X")]}).encode()
+    if "iderd" in url and q.get("request") == "GetCapabilities":
+        return b"<wfs:FeatureType><wfs:Name>ign:municipios</wfs:Name><wfs:Title>Municipios</wfs:Title></wfs:FeatureType>"
+    if "iderd" in url:
+        return json.dumps({"features": FIG, "numberMatched": 2}).encode()
+    raise AssertionError("url inesperada " + url)
+
+
+rd._red.pedir = falsa
+gdb = os.path.join(TMP, "rd.gdb")
+
+mi = pyt.Mineria()
+ps, p = params(mi)
+assert "mineria" in p["capas"].filter.list
+p["capas"].value, p["espacio"].value = [rd.ct.LAYERS[0]["key"]], gdb
+m = Msg(); mi.execute(ps, m)
+assert any("1 entidades" in x for x in m.m) and not m.e, m.m
+print("11 OK catastro minero")
+
+ide = pyt.Iderd()
+ps, p = params(ide)
+p["espacio"].value = gdb
+m = Msg(); ide.execute(ps, m); assert any("ign:municipios" in x for x in m.m)
+p["capa"].value = "ign:municipios"
+m = Msg(); ide.execute(ps, m); assert any("2 entidades" in x for x in m.m)
+print("12 OK IDERD")
+
+ht = pyt.HojasTopograficas()
+ps, p = params(ht)
+m = Msg(); ht.execute(ps, m); assert any("Para descargar" in x for x in m.m)
+codigo = rd.dm.topo_sheets()[0]["codigo"]
+p["codigos"].value = codigo
+convertidos = []
+pyt.ea.pdf_a_tiff = lambda pdf, dpi=200: convertidos.append(pdf) or pdf[:-4] + ".tif"
+m = Msg(); ht.execute(ps, m); assert convertidos and any("GeoTIFF" in x for x in m.m), m.m + m.w
+print("13 OK hojas")
+
+pyt.ea.agregar_wms = lambda url: None
+m = Msg(); pyt.Parcelario().execute([], m)
+assert any("New WMS Server" in x for x in m.w) and any("Aprobados" in x for x in m.m)
+print("14 OK parcelario")
+
+ej = pyt._ejecutor(gdb, False)
+for nombre, args in (("mineria_descargar", {"capas": [rd.ct.LAYERS[0]["key"]]}), ("iderd", {"servicio": "iderd", "capa": "ign:municipios"}),
+                     ("parcelario_wms", {}), ("hojas", {"familia": "topo"})):
+    assert ej(nombre, args), nombre
+nombres = [t["function"]["name"] if "function" in t else t["name"] for t in pyt.HERRAMIENTAS_IA]
+assert len(nombres) == len(set(nombres)) and {"one_buscar", "one_descargar", "siuben", "iderd", "hojas"} <= set(nombres)
+print("15 OK asistente con fuentes dominicanas")
+
+ia._CACHE_MODELOS.clear()
+ia._abrir = lambda url, cab, cuerpo, t: (200, json.dumps({"data": [{"id": "deepseek-flash"}, {"id": "models/x-pro"}, {"id": "text-embedding-3"}]}))
+assert ia.modelos_de_cuenta("deepseek", "k") == ["deepseek-flash", "x-pro"]
+assert ia.modelos_de_cuenta("deepseek", "") == ["deepseek-flash", "deepseek-v4-pro"]
+ia._abrir = lambda *a: (401, "no")
+assert ia.modelos_de_cuenta("openai", "mala") == list(ia.PROVIDERS["openai"]["models"])
+print("16 OK modelos de la cuenta")
 print("ALL PASSED")

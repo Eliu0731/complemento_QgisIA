@@ -180,3 +180,20 @@ def ejecutar_codigo(codigo):
     with contextlib.redirect_stdout(buf):
         exec(compile(codigo, "<asistente>", "exec"), {"arcpy": arcpy, "os": os, "json": json})  # noqa: S102
     return buf.getvalue() or "Ejecutado sin salida (usa print para ver resultados)."
+
+
+# ---------------------------------------------------------------- WMS y PDF
+def agregar_wms(url):
+    try:
+        mapa = arcpy.mp.ArcGISProject("CURRENT").activeMap
+        return mapa.addDataFromPath(url, "WMS")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def pdf_a_tiff(pdf, dpi=200):
+    """GeoPDF -> GeoTIFF con la herramienta PDF To TIFF de Pro (conserva la georreferencia del PDF)."""
+    tif = os.path.splitext(pdf)[0] + ".tif"
+    if not os.path.isfile(tif):
+        arcpy.conversion.PDFToTIFF(pdf, tif, resolution=dpi, geotiff_tags="GEOTIFF_TAGS")
+    return tif

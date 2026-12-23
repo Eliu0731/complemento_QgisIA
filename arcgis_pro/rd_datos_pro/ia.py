@@ -45,6 +45,25 @@ def herramienta(nombre, descripcion, propiedades=None, obligatorios=()):
     return {"name": nombre, "description": descripcion, "input_schema": {"type": "object", "properties": propiedades or {}, "required": list(obligatorios)}}
 
 
+NO_CHAT = ("embed", "whisper", "tts", "moderation", "dall-e", "image", "rerank", "transcribe", "guard", "live", "veo", "lyria",
+           "translate", "audio", "realtime", "imagen", "segment", "robotics", "deep-research", "computer-use", "omni-flash")
+_CACHE_MODELOS = {}
+
+
+def modelos_de_cuenta(proveedor, clave="", url_base=""):
+    """Modelos de la cuenta si hay clave (una consulta por sesion); si no se puede, la lista fija."""
+    fijos = list(PROVIDERS[proveedor]["models"])
+    if PROVIDERS[proveedor]["needs_key"] and not clave:
+        return fijos
+    llave = (proveedor, clave, url_base)
+    if llave not in _CACHE_MODELOS:
+        try:
+            _CACHE_MODELOS[llave] = Cliente(proveedor, clave, url_base).modelos() or fijos
+        except Exception:  # noqa: BLE001  (sin red o clave mala: la ejecucion dara el error claro)
+            _CACHE_MODELOS[llave] = fijos
+    return _CACHE_MODELOS[llave]
+
+
 # ---------------------------------------------------------------- red
 def _abrir(url, cabeceras, cuerpo, timeout):
     """(estado, texto). cuerpo None = GET."""
@@ -88,6 +107,24 @@ class Cliente:
                            % (self.info["label"], self.info["env"], self.info["key_url"]))
         self._abrir = abrir or _abrir
         self._espera = espera
+
+    def modelos(self, timeout=8):
+        """Ids de los modelos de chat que ofrece la cuenta (GET /models)."""
+        if self.info["kind"] == "anthropic":
+            url, cab = self.base + "/v1/models?limit=100", {"x-api-key": self.clave, "anthropic-version": "2023-06-01"}
+        else:
+            url, cab = self.base + "/models", ({"authorization": "Bearer " + self.clave} if self.clave else {})
+        cab["user-agent"] = "rd-datos-arcgis/0.1"
+        estado, texto = self._abrir(url, cab, None, timeout)
+        if estado != 200:
+            raise ApiError("No pude listar los modelos (%s)" % estado, estado)
+        ids = []
+        for item in json.loads(texto).get("data", []):
+            mid = str(item.get("id", "")) if isinstance(item, dict) else ""
+            mid = mid[len("models/"):] if mid.startswith("models/") else mid
+            if mid and not any(w in mid.lower() for w in NO_CHAT):
+                ids.append(mid)
+        return sorted(set(ids))
 
     def mensaje(self, payload):
         if self.info["kind"] == "anthropic":
