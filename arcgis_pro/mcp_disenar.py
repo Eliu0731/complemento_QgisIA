@@ -43,6 +43,19 @@ def trabajo_componer(o):
     copia = "%s_mapa_%s.aprx" % (os.path.splitext(original)[0], time.strftime("%Y%m%d_%H%M%S"))
     shutil.copy2(original, copia)
     gdb = arcpy.mp.ArcGISProject(copia).defaultGeodatabase
+    o = dict(o)
+    receta = os.path.join(os.path.dirname(original), "recetas", os.path.basename(o.get("mapa") or "-") + ".json")
+    if os.path.isfile(receta):   # mapa tematico: se prepara antes de componer
+        from rd_datos_pro import recetas
+
+        with open(receta, encoding="utf-8") as f:
+            r = json.load(f)
+        gdb = os.path.join(os.path.dirname(original), "mapas", "rd_mapas.gdb")
+        os.makedirs(os.path.dirname(gdb), exist_ok=True)
+        proyecto = arcpy.mp.ArcGISProject(copia)
+        o.update(recetas.preparar(proyecto, r, dentro(os.path.join(os.path.dirname(original), r["datos"])), gdb))
+        proyecto.save()
+        del proyecto
 
     def rectangulo(e, sr):
         destino = arcpy.CreateUniqueName("ubicacion_marco", gdb)

@@ -79,7 +79,8 @@ def componer(op, avisar, advertir):
 
     barra = 82 * k
     margen = 8 * k
-    mx, my, mw, mh = margen, margen, ancho - barra - 2 * margen, alto - 2 * margen
+    franja = float(op.get("franja") or 0) * k   # banda bajo el mapa para leyenda y tabla, sin tapar datos
+    mx, my, mw, mh = margen, margen + franja, ancho - barra - 2 * margen, alto - 2 * margen - franja
     mf = lyt.createMapFrame(_rect(mx, my, mw, mh), mapa, "Mapa principal")
 
     # ------------------------------------------------ encuadre
@@ -100,7 +101,11 @@ def componer(op, avisar, advertir):
     paso("el encuadre", encuadrar)
 
     def cuadricula():
-        item = _estilo(aprx, "GRID", ("Black Vertical Label", "Measured Grid", "Measured", "Graticule"))
+        if getattr(mapa.spatialReference, "type", "") == "Projected":
+            preferidos = ("Black Vertical Label Measured Grid", "Measured Grid", "Measured")
+        else:
+            preferidos = ("Black Vertical Label", "Graticule")
+        item = _estilo(aprx, "GRID", preferidos)
         mf.addGrid(item)
 
     paso("la cuadricula", cuadricula)
@@ -126,7 +131,7 @@ def componer(op, avisar, advertir):
     paso("la barra de escala", lambda: lyt.createMapSurroundElement(
         _rect(bx, bloque(10), bw, 9 * k), "SCALE_BAR", mf, _estilo(aprx, "SCALE_BAR", ("Alternating Scale Bar 1 Metric", "Metric")), "Escala"))
     paso("el norte", lambda: lyt.createMapSurroundElement(
-        arcpy.Point(bx + bw / 2, bloque(20) + 2 * k), "NORTH_ARROW", mf, _estilo(aprx, "NORTH_ARROW", ("Compass North 1", "North 1")), "Norte"))
+        _rect(bx + bw / 2 - 7 * k, bloque(20) + 3 * k, 14 * k, 15 * k), "NORTH_ARROW", mf, _estilo(aprx, "NORTH_ARROW", ("Compass North 1", "North 1")), "Norte"))
 
     def ubicacion(capa_nombre, rotulo):
         capa = buscar_capa(mapa, capa_nombre)
@@ -174,7 +179,8 @@ def componer(op, avisar, advertir):
     texto("codigo en el mapa", op.get("codigo"), mx + 3 * k, my + mh - 9 * k, 40 * k, 6 * k, 9, "Bold")
 
     def leyenda():
-        ly = lyt.createMapSurroundElement(_rect(mx + mw - 63 * k, my + 5 * k, 58 * k, 70 * k), "LEGEND", mf,
+        caja = _rect(mx, margen, 92 * k, franja - 4 * k) if franja else _rect(mx + mw - 63 * k, my + 5 * k, 58 * k, 70 * k)
+        ly = lyt.createMapSurroundElement(caja, "LEGEND", mf,
                                           _estilo(aprx, "LEGEND", ("Legend 1",)), "Leyenda")
         ly.title = "Leyenda"
 
@@ -186,9 +192,26 @@ def componer(op, avisar, advertir):
             if capa is None:
                 raise RuntimeError("no hay una capa '%s' en el mapa" % op["tabla"])
             campos = op.get("campos") or [f.name for f in arcpy.ListFields(capa) if f.type not in ("OID", "Geometry")][:5]
-            lyt.createTableFrameElement(_rect(mx + mw - 185 * k, my + 5 * k, 118 * k, 36 * k), mf, capa, campos, None, "Tabla")
+            caja = _rect(mx + 98 * k, margen, mw - 98 * k, franja - 4 * k) if franja else _rect(mx + mw - 185 * k, my + 5 * k, 118 * k, 36 * k)
+            lyt.createTableFrameElement(caja, mf, capa, campos, None, "Tabla")
 
         paso("la tabla", tabla)
+
+    def retoques():
+        """Barra de escala sin numeros encimados y leyenda con letra legible (ajustes del CIM)."""
+        definicion = lyt.getDefinition("V3")
+        for el in definicion.elements:
+            if el.name == "Escala":
+                el.divisions, el.subdivisions, el.divisionsBeforeZero, el.unitLabel = 2, 0, 0, "km"
+            if el.name == "Leyenda":
+                el.titleSymbol.symbol.height = 11 * k
+                for it in el.items:
+                    it.showLayerName = False
+                    it.labelSymbol.symbol.height = 8 * k
+                    it.headingSymbol.symbol.height = 8.5 * k
+        lyt.setDefinition(definicion)
+
+    paso("los retoques", retoques)
 
     salida = None
     formato = (op.get("formato") or "").upper()
