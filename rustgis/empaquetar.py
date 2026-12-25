@@ -13,7 +13,7 @@ import zipfile
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 PLUGIN = ("__init__.py", "api_core.py", "providers.py", "portalone.py", "catastros.py", "dominicana.py", "geodata.py", "datagua_core.py",
-          "iearth_core.py", "sigeo_core.py", "soilgrids_core.py", "catalog.json")
+          "iearth_core.py", "sigeo_core.py", "soilgrids_core.py", "gem15.py", "catalog.json")
 MCP = ("__init__.py", "_nucleo.py", "_red.py", "herramientas.py")
 PRO = ("comun.py", "fuentes_rd.py")
 

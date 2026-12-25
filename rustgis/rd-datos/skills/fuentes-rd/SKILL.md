@@ -1,6 +1,6 @@
 ---
 name: fuentes-rd
-description: Usar cuando se pidan datos de República Dominicana (áreas protegidas, provincias, población, minería, pobreza, hojas geológicas o topográficas, estaciones de lluvia, parcelas) o nombres geográficos, textura del suelo o superficie construida.
+description: Usar cuando se pidan datos de República Dominicana (áreas protegidas, provincias, población, minería, pobreza, hojas geológicas o topográficas, estaciones de lluvia, parcelas) o nombres geográficos, textura del suelo, modelo de elevación (DEM) o superficie construida.
 ---
 
 # Fuentes de datos (complemento RD Datos)
@@ -19,6 +19,7 @@ Las herramientas se ejecutan con `gp.run` usando `plugin:rd-datos/<id>`. Los com
 | Geología o topografía 1:50.000 | `hojas` | primero sin `codigos` para ver la lista |
 | Estaciones de medición y curvas IDF | `datagua` | `capa` = estaciones o curvas_idf |
 | Pueblos, picos, montañas, ríos | `geonames` | `clase` = "P pueblos", "T montañas", "H ríos y aguas" |
+| Modelo de elevación (DEM) de 15 m | `gem15` | zona obligatoria; `producto` terreno (DTM) por defecto |
 | Textura del suelo | `soilgrids` | zona obligatoria, máximo 6 × 6 grados |
 | Superficie construida por año (GAIA) | `iearth` | zona obligatoria |
 | Parcelario del Registro Inmobiliario | comando `parcelario` | parámetro `capa` (aprobadas, historicas...) |
@@ -31,7 +32,7 @@ La zona filtra por el rectángulo que la envuelve: si piden recortar al límite 
 
 ## Rásteres y PDF
 
-`soilgrids` y `hojas` (con códigos) solo dejan archivos. Ejecuta después el comando `plugin:rd-datos/anadir-descarga`.
+`gem15`, `soilgrids` y `hojas` (con códigos) solo dejan archivos. Ejecuta después el comando `plugin:rd-datos/anadir-descarga`.
 
 ## Reglas
 
@@ -42,3 +43,4 @@ La zona filtra por el rectángulo que la envuelve: si piden recortar al límite 
 - Parcelario: es solo imagen. La consulta de parcelas tiene una verificación que hace el usuario en el visor; no intentes evitarla.
 - iEarth: la descarga de los mosaicos la hace el usuario con su propia cuenta.
 - SoilGrids son valores modelados a 250 m, no mediciones de campo.
+- GEM-15: cita a Google (CC BY 4.0). Usa el DTM para pendientes, cuencas y alturas; el DSM incluye árboles y edificios.

@@ -11,12 +11,12 @@ Requiere RustGIS 0.12.0 o posterior, de escritorio (no funciona en la versión w
        python rustgis/empaquetar.py
 
 2. En RustGIS abre **Plugins › Plugin Manager › Settings › Install From File…** y elige
-   `rd-datos-0.1.0.rgplugin`.
+   `rd-datos-0.2.0.rgplugin`.
 3. Revisa los permisos (editar el proyecto, archivos y red) y acepta.
 4. La primera vez RustGIS prepara un Python 3.12 propio con numpy y rasterio. Hace falta internet y tarda
    un poco; el Plugin Manager muestra el avance (botón **Prepare** si no quedó listo).
 
-Desde la terminal: `rustgis-cli plugins install rd-datos-0.1.0.rgplugin`
+Desde la terminal: `rustgis-cli plugins install rd-datos-0.2.0.rgplugin`
 
 ## Qué trae
 
@@ -32,12 +32,13 @@ Las herramientas están en la pestaña **Plugins** y en el panel **Tools › Plu
 | Hojas 1:50.000 | Geología (SGN) y topografía (USGS) | PDF |
 | DATAGUA | Estaciones y curvas IDF | capa |
 | GeoNames | Pueblos, picos, montañas, ríos | capa |
+| GEM-15: DEM de 15 m | Google (CC BY 4.0), terreno o superficie | GeoTIFF |
 | SoilGrids | ISRIC, 250 m | GeoTIFF de % o textura USDA |
 | iEarth (GAIA) | Catálogo de superficie construida | huellas de los mosaicos |
 
 Dos botones (comandos):
 
-- **Añadir última descarga**: añade al mapa los GeoTIFF y PDF que dejaron SoilGrids y las hojas
+- **Añadir última descarga**: añade al mapa los GeoTIFF y PDF que dejaron GEM-15, SoilGrids y las hojas
   (las herramientas de RustGIS no pueden añadir rásteres por sí solas).
 - **Parcelario RI (WMS)**: el WMS público del Registro Inmobiliario, solo imagen.
 
@@ -52,6 +53,7 @@ complemento.
 ## Límites
 
 - Las alturas de picos y nacientes se leen del DEM, no de GeoNames.
+- DEM GEM-15: hasta unos 34 000 km² por descarga (600 MB sin comprimir). Puede traer huecos sin dato en cauces y agua.
 - Las zonas filtran por el rectángulo que las envuelve; para el límite exacto, recorta después.
 - SIGEO: solo capas públicas, sin usar el inicio de sesión del visor.
 - Parcelario: la consulta de parcelas tiene una verificación que haces tú en el visor del RI.
@@ -59,11 +61,11 @@ complemento.
 
 ## Pruebas
 
-    python rustgis/tests/test_rd_datos.py       # sin RustGIS (SoilGrids necesita numpy y rasterio)
+    python rustgis/tests/test_rd_datos.py       # sin RustGIS (SoilGrids y GEM-15 necesitan numpy y rasterio)
     pip install rustgis
     python rustgis/tests/test_en_rustgis.py     # instala el paquete en una sesión de RustGIS
 
-Ambas usan servidores **simulados** (`tests/red_falsa/`). No comprueban que los servidores reales
+Ambas usan servidores y celdas GEM-15 **simulados** (`tests/red_falsa/`). No comprueban que los servidores reales
 respondan igual ni la interfaz de la aplicación de escritorio.
 
 `rd-datos/rustgis_plugin.py` viene de la plantilla oficial de complementos Python de RustGIS

@@ -6,6 +6,7 @@ Las respuestas imitan el formato que esperan los lectores; no son datos reales.
 import io
 import json
 import os
+import tempfile
 import urllib.request
 import zipfile
 from urllib.parse import parse_qs, urlsplit
@@ -60,9 +61,44 @@ def _tiff(valor):
         return mem.read()
 
 
+def _gem():
+    """GeoTIFF float32 en UTM 19N que hace de celda GEM-15 (rampa de alturas sobre BBOX, con una fila sin dato)."""
+    import numpy as np
+    from rasterio.transform import from_origin
+
+    ruta = os.path.join(tempfile.mkdtemp(), "gem_falso.tif")
+    alto, ancho, paso = 360, 450, 100.0
+    datos = np.tile(np.linspace(100.0, 900.0, ancho, dtype="float32"), (alto, 1))
+    datos[180, :] = np.nan
+    with _abrir_raster(ruta, "w", driver="GTiff", height=alto, width=ancho, count=1, dtype="float32", crs="EPSG:32619",
+                       transform=from_origin(330000.0, 2114000.0, paso, paso), nodata=float("nan")) as dst:
+        dst.write(datos, 1)
+    return ruta
+
+
+try:                                                   # las celdas GEM-15 las lee GDAL, no urllib
+    import rasterio
+except ImportError:
+    rasterio = None
+else:
+    _abrir_raster = rasterio.open
+
+    def _abrir_simulado(ruta, *args, **kwargs):
+        if str(ruta).startswith("/vsicurl/https://storage.googleapis.com/"):
+            if PEDIDOS:
+                with open(PEDIDOS, "a", encoding="utf-8") as fh:
+                    fh.write(str(ruta) + "\n")
+            ruta = _gem()
+        return _abrir_raster(ruta, *args, **kwargs)
+
+    rasterio.open = _abrir_simulado
+
+
 def responder(url, cuerpo):
     u = urlsplit(url)
     host, ruta, q = u.hostname, u.path, {k: v[0] for k, v in parse_qs(u.query).items()}
+    if host == "storage.googleapis.com" and ruta.endswith("/catalog.json"):
+        return {"links": [{"rel": "item", "title": c, "href": "./%s/%s.json" % (c, c)} for c in ("wm71s18", "wm71s19")]}
     if host == "maps.isric.org":
         return _tiff({"clay": 450, "sand": 200, "silt": 350}[q["map"].split("/")[-1].split(".")[0]])
     if host == "www.google.com":

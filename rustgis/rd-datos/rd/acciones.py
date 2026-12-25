@@ -10,6 +10,7 @@ from qgis_claude_agent import soilgrids_core as sc
 from rd_datos_mcp import herramientas as h
 from rd_datos_mcp._nucleo import carpeta_datos
 
+from . import dem
 from . import salida as s
 from . import suelos
 
@@ -245,6 +246,29 @@ def soilgrids(req):
     return out
 
 
+def gem15(req):
+    bbox = s.zona(req, obligatoria=True)
+    producto = "dsm" if s.texto(req, "producto").lower().startswith("superficie") else "dtm"
+    epsg = 4326 if s.texto(req, "crs").lower().startswith("wgs") else None
+    destino = sc.free_name(carpeta_datos("gem15"), comun.nombre_salida("GEM15", producto, time.strftime("%Y%m%d_%H%M%S")) + ".tif")
+    host.progress("GEM-15: buscando las celdas")
+    r = dem.recortar(bbox, producto, destino, epsg=epsg, progreso=lambda pct: host.progress("GEM-15: descargando %d %%" % pct))
+    nombre = "DEM 15 m GEM-15 %s" % producto.upper()
+    s.registrar([(destino, nombre)])
+    out = ToolOutput()
+    out.message("%s: %d x %d pixeles (%s), alturas de %s a %s m -> %s" % (nombre, r["ancho"], r["alto"], r["crs"], r["min"], r["max"], destino))
+    if r["validos_pct"] < 100:
+        out.message("El %.1f %% de los pixeles no tiene dato (huecos del propio GEM-15, a menudo en cauces, agua o mar). "
+                    "Rellenalos antes de calcular drenaje o cuencas." % (100 - r["validos_pct"]))
+    if r["sin_cobertura"]:
+        out.message("Sin cobertura GEM-15 en las celdas: %s" % ", ".join(r["sin_cobertura"]))
+    if producto == "dsm":
+        out.message("El DSM incluye arboles y edificios: no lo uses para pendientes ni hidrologia.")
+    out.message("Para verlo en el mapa usa el comando 'Anadir ultima descarga'.")
+    _cita(out, r)
+    return out
+
+
 def iearth(req):
     bbox = s.zona(req, obligatoria=True)
     anios = s.lista(req, "anios") or ["2020"]
@@ -272,7 +296,7 @@ def iearth(req):
 HERRAMIENTAS = {
     "sigeo-capas": sigeo_capas, "sigeo-descargar": sigeo_descargar, "one-buscar": one_buscar, "one-descargar": one_descargar,
     "mineria": mineria, "siuben": siuben, "iderd": iderd, "hojas": hojas, "datagua": datagua,
-    "geonames": geonames, "soilgrids": soilgrids, "iearth": iearth,
+    "geonames": geonames, "soilgrids": soilgrids, "iearth": iearth, "gem15": gem15,
 }
 
 
@@ -280,7 +304,7 @@ HERRAMIENTAS = {
 def anadir_descarga(req):
     archivos = s.leer_registro()
     if not archivos:
-        raise comun.EntradaError("No hay ninguna descarga pendiente de anadir (SoilGrids y las hojas 1:50.000 dejan archivos).")
+        raise comun.EntradaError("No hay ninguna descarga pendiente de anadir (SoilGrids, GEM-15 y las hojas 1:50.000 dejan archivos).")
     hechos, fallos = [], []
     for a in archivos:
         if not os.path.isfile(a["ruta"]):

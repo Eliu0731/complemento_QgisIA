@@ -17,6 +17,8 @@ HERRAMIENTAS = [
     ("iearth", {"bbox": BBOX, "anios": "2020"}, 1, 0, "Faltan por descargar: 1"),
     ("hojas", {"familia": "geologia SGN"}, 0, 1, "6072-IV Bonao"),
     ("hojas", {"familia": "geologia SGN", "codigos": "6072-IV"}, 0, 0, "Bonao ->"),
+    ("gem15", {"bbox": BBOX}, 0, 0, "DEM 15 m GEM-15 DTM"),
+    ("gem15", {"bbox": BBOX, "producto": "Superficie (DSM)", "crs": "WGS 84 (EPSG:4326)"}, 0, 0, "EPSG:4326"),
     ("soilgrids", {"bbox": BBOX}, 0, 0, "textura_USDA"),
     ("soilgrids", {"bbox": BBOX, "producto": "Arena, limo y arcilla (%)"}, 0, 0, "arcilla"),
     ("soilgrids", {"bbox": BBOX, "tabla_k": "clay=0.5", "rangos_k": "2:Baja; :Alta"}, 0, 0, "K_clases"),

@@ -47,6 +47,10 @@ assert len(r["layers"]) == 1, r
 print("OK zona desde una capa")
 
 # rasteres: se anaden con el comando, con sus nombres de clase
+herramienta("gem15", {"bbox": casos.BBOX})
+r = s.run("plugin:rd-datos/anadir-descarga", {})
+assert r["anadidas"] == ["DEM 15 m GEM-15 DTM"] and not r["fallos"], r
+print("OK anadir DEM:", r["anadidas"])
 herramienta("soilgrids", {"bbox": casos.BBOX})
 r = s.run("plugin:rd-datos/anadir-descarga", {})
 assert r["anadidas"] == ["SoilGrids textura_USDA 0-5cm"] and not r["fallos"], r

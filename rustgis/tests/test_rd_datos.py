@@ -54,8 +54,8 @@ assert os.path.isfile(os.path.join(OBRA, "skills", manifiesto["skills"][0], "SKI
 print("OK manifiesto: %d herramientas, %d comandos" % (len(declaradas), len(manifiesto["commands"])))
 
 for ident, params, n_capas, n_tablas, texto in casos.HERRAMIENTAS:
-    if ident == "soilgrids" and not CON_RASTER:
-        print("-- omitida soilgrids (falta numpy/rasterio)")
+    if ident in ("gem15", "soilgrids") and not CON_RASTER:
+        print("-- omitida %s (falta numpy/rasterio)" % ident)
         continue
     r, pedidas = llamar("tool", ident, params)
     assert "ok" in r, (ident, params, r)

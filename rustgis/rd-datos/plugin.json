@@ -1,8 +1,8 @@
 {
   "id": "rd-datos",
   "name": "RD Datos",
-  "version": "0.1.0",
-  "description": "Fuentes de datos geográficos de República Dominicana y globales: SIGEO, ONE, catastro minero, SIUBEN, IDERD/SINI, hojas 1:50.000, DATAGUA, GeoNames, SoilGrids, iEarth y parcelario del RI.",
+  "version": "0.2.0",
+  "description": "Fuentes de datos geográficos de República Dominicana y globales: SIGEO, ONE, catastro minero, SIUBEN, IDERD/SINI, hojas 1:50.000, DATAGUA, GeoNames, SoilGrids, el DEM de 15 m GEM-15, iEarth y parcelario del RI.",
   "author": "Eliu0731",
   "homepage": "https://github.com/Eliu0731/complemento_qgisia",
   "license": "MIT",
@@ -25,7 +25,7 @@
     {
       "id": "anadir-descarga",
       "label": "Añadir última\ndescarga",
-      "help": "Añade al mapa los GeoTIFF y PDF de la última descarga (SoilGrids, hojas 1:50.000).",
+      "help": "Añade al mapa los GeoTIFF y PDF de la última descarga (DEM de 15 m, SoilGrids, hojas 1:50.000).",
       "icon": "add_data"
     },
     {
@@ -390,6 +390,45 @@
           "label": "Zona: oeste, sur, este, norte (WGS 84)",
           "kind": "text",
           "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        }
+      ]
+    },
+    {
+      "id": "gem15",
+      "name": "GEM-15: DEM de 15 m",
+      "summary": "Descarga el modelo de elevación de 15 m de Google para la zona. Deja un GeoTIFF para añadir al mapa.",
+      "toolbox": "RD Datos › 2. Fuentes globales",
+      "params": [
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        },
+        {
+          "name": "producto",
+          "label": "Producto",
+          "kind": "choice",
+          "choices": [
+            "Terreno (DTM)",
+            "Superficie (DSM)"
+          ],
+          "default": "Terreno (DTM)"
+        },
+        {
+          "name": "crs",
+          "label": "Sistema de coordenadas",
+          "kind": "choice",
+          "choices": [
+            "UTM (original)",
+            "WGS 84 (EPSG:4326)"
+          ],
+          "default": "UTM (original)"
         }
       ]
     },
