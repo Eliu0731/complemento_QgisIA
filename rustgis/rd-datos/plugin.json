@@ -1,0 +1,497 @@
+{
+  "id": "rd-datos",
+  "name": "RD Datos",
+  "version": "0.1.0",
+  "description": "Fuentes de datos geográficos de República Dominicana y globales: SIGEO, ONE, catastro minero, SIUBEN, IDERD/SINI, hojas 1:50.000, DATAGUA, GeoNames, SoilGrids, iEarth y parcelario del RI.",
+  "author": "Eliu0731",
+  "homepage": "https://github.com/Eliu0731/complemento_qgisia",
+  "license": "MIT",
+  "runtime": "process",
+  "run": [
+    "python",
+    "main.py"
+  ],
+  "python": {
+    "version": "3.12",
+    "requirements": "requirements.txt"
+  },
+  "minRustgisVersion": "0.12.0",
+  "permissions": [
+    "edit",
+    "files",
+    "network"
+  ],
+  "commands": [
+    {
+      "id": "anadir-descarga",
+      "label": "Añadir última\ndescarga",
+      "help": "Añade al mapa los GeoTIFF y PDF de la última descarga (SoilGrids, hojas 1:50.000).",
+      "icon": "add_data"
+    },
+    {
+      "id": "parcelario",
+      "label": "Parcelario\nRI (WMS)",
+      "help": "Añade el WMS público del parcelario del Registro Inmobiliario (solo imagen).",
+      "params": "{\"capa\"?: \"aprobadas\"|\"historicas\"|\"anuladas\"|\"previo_2017\"|\"municipios\"|\"provincias\"}",
+      "form": [
+        {
+          "name": "capa",
+          "label": "Capa",
+          "kind": "choice",
+          "choices": [
+            "aprobadas",
+            "historicas",
+            "anuladas",
+            "previo_2017",
+            "municipios",
+            "provincias"
+          ],
+          "default": "aprobadas"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "id": "sigeo-capas",
+      "name": "SIGEO RD: listar capas",
+      "summary": "Capas del servicio ArcGIS público del Ministerio de Medio Ambiente (sin iniciar sesión).",
+      "toolbox": "RD Datos › 1. República Dominicana",
+      "params": []
+    },
+    {
+      "id": "sigeo-descargar",
+      "name": "SIGEO RD: descargar capas",
+      "summary": "Descarga capas públicas del SIGEO RD (áreas protegidas, ríos...) y las añade al mapa.",
+      "toolbox": "RD Datos › 1. República Dominicana",
+      "params": [
+        {
+          "name": "capas",
+          "label": "Capas (nombre o número; varias con ;)",
+          "kind": "text",
+          "required": true,
+          "default": "Areas_Protegidas"
+        },
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        },
+        {
+          "name": "where",
+          "label": "Filtro SQL de ArcGIS (una sola capa)",
+          "kind": "text"
+        }
+      ]
+    },
+    {
+      "id": "one-buscar",
+      "name": "ONE: buscar indicadores y capas",
+      "summary": "Busca en el Portal Geoestadístico de la Oficina Nacional de Estadística.",
+      "toolbox": "RD Datos › 1. República Dominicana",
+      "params": [
+        {
+          "name": "consulta",
+          "label": "Buscar",
+          "kind": "text",
+          "required": true,
+          "help": "Ej.: población, pobreza, municipios"
+        }
+      ]
+    },
+    {
+      "id": "one-descargar",
+      "name": "ONE: descargar indicador o capa",
+      "summary": "Indicador (id) unido a sus límites, o una capa (nombre). Indica uno de los dos.",
+      "toolbox": "RD Datos › 1. República Dominicana",
+      "params": [
+        {
+          "name": "indicador",
+          "label": "Id del indicador",
+          "kind": "number"
+        },
+        {
+          "name": "capa",
+          "label": "Nombre de la capa (geonode:...)",
+          "kind": "text"
+        },
+        {
+          "name": "filtros",
+          "label": "Filtros del indicador (Dimensión=valor; ...)",
+          "kind": "text"
+        },
+        {
+          "name": "ultimo",
+          "label": "Solo el último período",
+          "kind": "bool",
+          "default": true
+        },
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        }
+      ]
+    },
+    {
+      "id": "mineria",
+      "name": "Catastro minero (DGM)",
+      "summary": "Concesiones, solicitudes, reservas y áreas protegidas del Catastro Minero. Informativo, no certifica.",
+      "toolbox": "RD Datos › 1. República Dominicana",
+      "params": [
+        {
+          "name": "capas",
+          "label": "Capas o grupos (concesiones, solicitudes, reservas, denuncias, proteccion...)",
+          "kind": "text",
+          "default": "concesiones"
+        },
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        },
+        {
+          "name": "titular",
+          "label": "Titular (contiene)",
+          "kind": "text"
+        },
+        {
+          "name": "mineral",
+          "label": "Mineral (contiene)",
+          "kind": "text"
+        }
+      ]
+    },
+    {
+      "id": "siuben",
+      "name": "SIUBEN: buscar y descargar",
+      "summary": "Datos abiertos del SIUBEN. Sin 'conjunto' busca; con su id o título lo descarga.",
+      "toolbox": "RD Datos › 1. República Dominicana",
+      "params": [
+        {
+          "name": "consulta",
+          "label": "Buscar",
+          "kind": "text"
+        },
+        {
+          "name": "conjunto",
+          "label": "Conjunto a descargar (id o título)",
+          "kind": "text"
+        },
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        }
+      ]
+    },
+    {
+      "id": "iderd",
+      "name": "IDERD / SINI: capas oficiales",
+      "summary": "Geoservicios WFS oficiales. Sin 'capa' lista; con espacio:nombre descarga.",
+      "toolbox": "RD Datos › 1. República Dominicana",
+      "params": [
+        {
+          "name": "servicio",
+          "label": "Servicio",
+          "kind": "choice",
+          "choices": [
+            "iderd",
+            "sini"
+          ],
+          "default": "iderd"
+        },
+        {
+          "name": "consulta",
+          "label": "Buscar capas",
+          "kind": "text"
+        },
+        {
+          "name": "capa",
+          "label": "Capa a descargar (espacio:nombre)",
+          "kind": "text"
+        },
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        }
+      ]
+    },
+    {
+      "id": "hojas",
+      "name": "Hojas 1:50.000 (geología SGN / topográficas)",
+      "summary": "Sin códigos lista las hojas; con códigos descarga sus PDF (máximo 6).",
+      "toolbox": "RD Datos › 1. República Dominicana",
+      "params": [
+        {
+          "name": "familia",
+          "label": "Familia",
+          "kind": "choice",
+          "choices": [
+            "geologia SGN",
+            "topografica"
+          ],
+          "default": "geologia SGN"
+        },
+        {
+          "name": "consulta",
+          "label": "Nombre de la hoja",
+          "kind": "text"
+        },
+        {
+          "name": "codigos",
+          "label": "Códigos a descargar (ej.: 6072-IV; 6072-III)",
+          "kind": "text"
+        },
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        }
+      ]
+    },
+    {
+      "id": "datagua",
+      "name": "DATAGUA: estaciones y curvas IDF",
+      "summary": "Mapas públicos de DATAGUA: estaciones de medición (con cuencas) o estaciones con curvas IDF.",
+      "toolbox": "RD Datos › 1. República Dominicana",
+      "params": [
+        {
+          "name": "capa",
+          "label": "Mapa",
+          "kind": "choice",
+          "choices": [
+            "estaciones",
+            "curvas_idf"
+          ],
+          "default": "estaciones"
+        },
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        },
+        {
+          "name": "carpetas",
+          "label": "Solo estas carpetas del mapa",
+          "kind": "text"
+        }
+      ]
+    },
+    {
+      "id": "geonames",
+      "name": "GeoNames: buscar nombres",
+      "summary": "Puntos de pueblos, picos, montañas y ríos. Exige algún filtro. No trae alturas (léelas del DEM).",
+      "toolbox": "RD Datos › 2. Fuentes globales",
+      "params": [
+        {
+          "name": "pais",
+          "label": "País (código ISO)",
+          "kind": "text",
+          "default": "DO"
+        },
+        {
+          "name": "consulta",
+          "label": "Nombre contiene",
+          "kind": "text"
+        },
+        {
+          "name": "clase",
+          "label": "Clase",
+          "kind": "choice",
+          "choices": [
+            "—",
+            "P pueblos",
+            "T montañas",
+            "H ríos y aguas",
+            "A divisiones",
+            "L áreas",
+            "S sitios"
+          ],
+          "default": "—"
+        },
+        {
+          "name": "codigo",
+          "label": "Código (PPL, PK, MT, STM...)",
+          "kind": "text"
+        },
+        {
+          "name": "admin1",
+          "label": "Provincia (código o nombre)",
+          "kind": "text"
+        },
+        {
+          "name": "poblacion_min",
+          "label": "Población mínima",
+          "kind": "number"
+        },
+        {
+          "name": "exacto",
+          "label": "Nombre exacto",
+          "kind": "bool",
+          "default": false
+        },
+        {
+          "name": "limite",
+          "label": "Máximo de puntos",
+          "kind": "number",
+          "default": 500
+        },
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        }
+      ]
+    },
+    {
+      "id": "soilgrids",
+      "name": "SoilGrids: textura del suelo",
+      "summary": "Clases de textura USDA o % de arena, limo y arcilla (250 m, modelado). Deja GeoTIFF para añadir al mapa.",
+      "toolbox": "RD Datos › 2. Fuentes globales",
+      "params": [
+        {
+          "name": "producto",
+          "label": "Producto",
+          "kind": "choice",
+          "choices": [
+            "Clases de textura USDA",
+            "Arena, limo y arcilla (%)"
+          ],
+          "default": "Clases de textura USDA"
+        },
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        },
+        {
+          "name": "profundidad",
+          "label": "Profundidad",
+          "kind": "choice",
+          "choices": [
+            "0-5cm",
+            "5-15cm",
+            "15-30cm",
+            "30-60cm",
+            "60-100cm",
+            "100-200cm"
+          ],
+          "default": "0-5cm"
+        },
+        {
+          "name": "estadistico",
+          "label": "Estadístico",
+          "kind": "choice",
+          "choices": [
+            "mean",
+            "Q0.05",
+            "Q0.5",
+            "Q0.95"
+          ],
+          "default": "mean"
+        },
+        {
+          "name": "tabla_k",
+          "label": "Tabla K por clase, cm/h (opcional, con tu fuente)",
+          "kind": "text",
+          "help": "Ej.: clay=0.06; sand=21"
+        },
+        {
+          "name": "rangos_k",
+          "label": "Rangos de K (opcional)",
+          "kind": "text",
+          "help": "Ej.: 2:Baja; 5:Media; :Alta"
+        }
+      ]
+    },
+    {
+      "id": "iearth",
+      "name": "iEarth GAIA: buscar mosaicos",
+      "summary": "Superficie construida 1985-2025 (30 m): mosaicos que cubren la zona. La descarga la haces tú con tu cuenta.",
+      "toolbox": "RD Datos › 2. Fuentes globales",
+      "params": [
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        },
+        {
+          "name": "anios",
+          "label": "Años (ej.: 2020 o 2000-2024)",
+          "kind": "text",
+          "default": "2020"
+        },
+        {
+          "name": "carpeta",
+          "label": "Carpeta donde pondrás los .tif",
+          "kind": "folder"
+        }
+      ]
+    }
+  ],
+  "skills": [
+    "fuentes-rd"
+  ]
+}

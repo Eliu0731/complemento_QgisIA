@@ -80,6 +80,7 @@ plugin/qgis_claude_agent/   Código del complemento (v0.7.7)
   tests/test_animation.py   42 pruebas del módulo de animación (corren fuera de QGIS)
 servidor_mcp/               Servidor MCP independiente con las herramientas de datos (sin QGIS)
 arcgis_pro/                 Caja de herramientas de ArcGIS Pro (RD_Datos.pyt) con las mismas fuentes de datos
+rustgis/                    Complemento RD Datos para RustGIS (mismas fuentes de datos); ver rustgis/README.md
 tests/                      Suite sintética (stubs de QGIS en tests/qgis, PyQt5 requerido)
   bloques/                  Bloques de pruebas que cada parche añadió a test_v04.py
 patches/                    Maquinaria de parches usada para actualizar instalaciones en caliente
