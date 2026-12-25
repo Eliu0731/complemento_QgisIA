@@ -6,7 +6,7 @@ Requiere RustGIS 0.12.0 o posterior, de escritorio (no funciona en la versión w
 
 ## Instalar
 
-1. Construye el paquete (o usa el `.rgplugin` ya construido):
+1. Descarga [`paquetes/rd-datos-0.2.0.rgplugin`](paquetes/rd-datos-0.2.0.rgplugin) (botón **Download raw file** en GitHub), o constrúyelo:
 
        python rustgis/empaquetar.py
 
