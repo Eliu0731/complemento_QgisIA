@@ -1,5 +1,7 @@
 """Casos comunes a las pruebas: (herramienta, parametros, capas esperadas, tablas esperadas, texto que debe aparecer)."""
 BBOX = "-70.6, 18.8, -70.2, 19.1"
+ZONA_NISAR = "-70.45, 18.9, -70.35, 19.0"
+TOKEN_PRUEBA = "TOKEN-DE-PRUEBA"     # el que acepta el servidor simulado
 
 HERRAMIENTAS = [
     ("sigeo-capas", {}, 0, 1, "Areas_Protegidas"),
@@ -22,4 +24,8 @@ HERRAMIENTAS = [
     ("soilgrids", {"bbox": BBOX}, 0, 0, "textura_USDA"),
     ("soilgrids", {"bbox": BBOX, "producto": "Arena, limo y arcilla (%)"}, 0, 0, "arcilla"),
     ("soilgrids", {"bbox": BBOX, "tabla_k": "clay=0.5", "rangos_k": "2:Baja; :Alta"}, 0, 0, "K_clases"),
+    ("nisar-buscar", {"bbox": ZONA_NISAR}, 1, 1, "2 escenas"),
+    ("nisar-humedad", {"bbox": ZONA_NISAR}, 0, 0, "NISAR humedad 2026-12-22"),
+    ("nisar-radar", {"bbox": ZONA_NISAR}, 0, 0, "NISAR radar 2026-12-16"),
+    ("nisar-humedad-gee", {"bbox": ZONA_NISAR, "inicio": "2026-12-01", "fin": "2026-12-29"}, 0, 0, "NISAR humedad GEE"),
 ]

@@ -15,7 +15,8 @@ import empaquetar  # noqa: E402
 
 OBRA = empaquetar.armar()
 TMP = tempfile.mkdtemp()
-ENTORNO = dict(os.environ, PYTHONPATH=os.path.join(AQUI, "red_falsa"), RD_DATOS_DIR=os.path.join(TMP, "datos"), RD_PEDIDOS=os.path.join(TMP, "pedidos.txt"))
+ENTORNO = dict(os.environ, PYTHONPATH=os.path.join(AQUI, "red_falsa"), RD_DATOS_DIR=os.path.join(TMP, "datos"), RD_PEDIDOS=os.path.join(TMP, "pedidos.txt"),
+               RD_NISAR_DIR=os.path.join(TMP, "nisar_h5"), EARTHDATA_TOKEN=casos.TOKEN_PRUEBA)
 
 
 def llamar(kind, ident, params, layers=None, respuestas=None):
@@ -42,6 +43,11 @@ try:
     CON_RASTER = True
 except ImportError:
     CON_RASTER = False
+try:
+    import h5py  # noqa: F401
+    CON_H5 = CON_RASTER
+except ImportError:
+    CON_H5 = False
 
 with open(os.path.join(OBRA, "plugin.json"), encoding="utf-8") as fh:
     manifiesto = json.load(fh)
@@ -56,6 +62,9 @@ print("OK manifiesto: %d herramientas, %d comandos" % (len(declaradas), len(mani
 for ident, params, n_capas, n_tablas, texto in casos.HERRAMIENTAS:
     if ident in ("gem15", "soilgrids") and not CON_RASTER:
         print("-- omitida %s (falta numpy/rasterio)" % ident)
+        continue
+    if ident in ("nisar-humedad", "nisar-radar", "nisar-humedad-gee") and not CON_H5:
+        print("-- omitida %s (falta numpy/rasterio/h5py)" % ident)
         continue
     r, pedidas = llamar("tool", ident, params)
     assert "ok" in r, (ident, params, r)
@@ -90,4 +99,25 @@ assert "solo imagen" in r["ok"]["report"]
 r, _ = llamar("command", "parcelario", {"capa": "xx"})
 assert "no valida" in r["error"]
 print("OK comandos")
+
+# NISAR: token, errores y comandos
+r, _ = llamar("tool", "nisar-humedad", {})
+assert "Indica la zona" in r.get("error", ""), r
+sin_token = dict(ENTORNO)
+del ENTORNO["EARTHDATA_TOKEN"]
+r, _ = llamar("tool", "nisar-humedad", {"bbox": casos.ZONA_NISAR})
+assert "Falta tu token" in r.get("error", ""), r
+ENTORNO["EARTHDATA_TOKEN"] = "OTRO-TOKEN-MALO"
+if CON_H5:
+    r, _ = llamar("tool", "nisar-humedad", {"bbox": casos.ZONA_NISAR})
+    assert "no acepto el token" in r.get("error", "") and "OTRO-TOKEN-MALO" not in r["error"], r
+ENTORNO.clear()
+ENTORNO.update(sin_token)
+r, pedidas = llamar("command", "nisar-ver", {"fecha": "2026-12-22"}, respuestas={"map.addTiles": {"index": 0}})
+assert "ok" in r, r
+tesela = [p for p in pedidas if p["op"] == "map.addTiles"]
+assert len(tesela) == 1 and "/default/2026-12-22/" in tesela[0]["params"]["url"] and tesela[0]["params"]["url"].endswith("{z}/{y}/{x}.png"), pedidas
+r, pedidas = llamar("command", "nisar-ver", {}, respuestas={"map.addTiles": {"index": 0}})
+assert "ok" in r and r["ok"]["fecha"] == "2026-12-16", r
+print("OK NISAR: zona y token obligatorios, token malo sin mostrarlo, vista rapida con y sin fecha")
 print("TODO OK")

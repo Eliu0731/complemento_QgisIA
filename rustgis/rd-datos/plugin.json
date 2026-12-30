@@ -1,8 +1,8 @@
 {
   "id": "rd-datos",
   "name": "RD Datos",
-  "version": "0.2.0",
-  "description": "Fuentes de datos geográficos de República Dominicana y globales: SIGEO, ONE, catastro minero, SIUBEN, IDERD/SINI, hojas 1:50.000, DATAGUA, GeoNames, SoilGrids, el DEM de 15 m GEM-15, iEarth y parcelario del RI.",
+  "version": "0.3.0",
+  "description": "Fuentes de datos geográficos de República Dominicana y globales: SIGEO, ONE, catastro minero, SIUBEN, IDERD/SINI, hojas 1:50.000, DATAGUA, GeoNames, SoilGrids, el DEM de 15 m GEM-15, el radar NISAR (humedad del suelo), iEarth y parcelario del RI.",
   "author": "Eliu0731",
   "homepage": "https://github.com/Eliu0731/complemento_qgisia",
   "license": "MIT",
@@ -25,7 +25,7 @@
     {
       "id": "anadir-descarga",
       "label": "Añadir última\ndescarga",
-      "help": "Añade al mapa los GeoTIFF y PDF de la última descarga (DEM de 15 m, SoilGrids, hojas 1:50.000).",
+      "help": "Añade al mapa los GeoTIFF y PDF de la última descarga (DEM de 15 m, NISAR, SoilGrids, hojas 1:50.000).",
       "icon": "add_data"
     },
     {
@@ -49,6 +49,26 @@
           "default": "aprobadas"
         }
       ]
+    },
+    {
+      "id": "nisar-ver",
+      "label": "NISAR\nvista rápida",
+      "help": "Añade la imagen de color falso de NISAR de un día (NASA GIBS, sin cuenta). Sin fecha usa la pasada más reciente.",
+      "params": "{\"fecha\"?: \"AAAA-MM-DD\"}",
+      "form": [
+        {
+          "name": "fecha",
+          "label": "Fecha (AAAA-MM-DD, vacío = la más reciente)",
+          "kind": "text",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "id": "cuenta-earthdata",
+      "label": "Cuenta\nEarthdata",
+      "help": "Abre el archivo de tu equipo donde guardas el token de NASA Earthdata (para descargar NISAR).",
+      "icon": "info"
     }
   ],
   "tools": [
@@ -526,6 +546,197 @@
           "name": "carpeta",
           "label": "Carpeta donde pondrás los .tif",
           "kind": "folder"
+        }
+      ]
+    },
+    {
+      "id": "nisar-buscar",
+      "name": "NISAR: buscar escenas",
+      "summary": "Pasadas del radar NISAR sobre la zona: fechas, cobertura y huellas. Sin cuenta.",
+      "toolbox": "RD Datos › 3. NISAR (radar)",
+      "params": [
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        },
+        {
+          "name": "producto",
+          "label": "Producto",
+          "kind": "choice",
+          "choices": [
+            "ambos",
+            "humedad del suelo",
+            "radar (retrodispersión)"
+          ],
+          "default": "ambos"
+        },
+        {
+          "name": "inicio",
+          "label": "Desde (AAAA-MM-DD)",
+          "kind": "text"
+        },
+        {
+          "name": "fin",
+          "label": "Hasta (AAAA-MM-DD)",
+          "kind": "text"
+        },
+        {
+          "name": "madurez",
+          "label": "Madurez del producto",
+          "kind": "choice",
+          "choices": [
+            "cualquiera",
+            "validado",
+            "provisional"
+          ],
+          "default": "cualquiera"
+        }
+      ]
+    },
+    {
+      "id": "nisar-humedad",
+      "name": "NISAR: humedad del suelo",
+      "summary": "Recorta la humedad del suelo (200 m, provisional) de una pasada. Necesita cuenta Earthdata.",
+      "toolbox": "RD Datos › 3. NISAR (radar)",
+      "params": [
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        },
+        {
+          "name": "fecha",
+          "label": "Fecha de la pasada (vacío = la más reciente)",
+          "kind": "text"
+        },
+        {
+          "name": "escena",
+          "label": "Escena exacta (opcional)",
+          "kind": "text"
+        },
+        {
+          "name": "incluir_no_recomendados",
+          "label": "Incluir celdas que el producto no recomienda",
+          "kind": "bool",
+          "default": false
+        }
+      ]
+    },
+    {
+      "id": "nisar-radar",
+      "name": "NISAR: radar (retrodispersión)",
+      "summary": "Recorta HH y HV en dB de una pasada (10-20 m). Necesita cuenta Earthdata.",
+      "toolbox": "RD Datos › 3. NISAR (radar)",
+      "params": [
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        },
+        {
+          "name": "fecha",
+          "label": "Fecha de la pasada (vacío = la más reciente)",
+          "kind": "text"
+        },
+        {
+          "name": "escena",
+          "label": "Escena exacta (opcional)",
+          "kind": "text"
+        },
+        {
+          "name": "polarizaciones",
+          "label": "Polarizaciones",
+          "kind": "text",
+          "default": "HH, HV"
+        },
+        {
+          "name": "unidades",
+          "label": "Unidades",
+          "kind": "choice",
+          "choices": [
+            "dB",
+            "lineal"
+          ],
+          "default": "dB"
+        },
+        {
+          "name": "resolucion",
+          "label": "Resolución en metros (opcional, promedia)",
+          "kind": "number"
+        },
+        {
+          "name": "madurez",
+          "label": "Madurez del producto",
+          "kind": "choice",
+          "choices": [
+            "cualquiera",
+            "validado",
+            "provisional"
+          ],
+          "default": "cualquiera"
+        }
+      ]
+    },
+    {
+      "id": "nisar-humedad-gee",
+      "name": "NISAR: humedad promedio (Earth Engine)",
+      "summary": "Media o mediana de la humedad del suelo en un periodo, con tu cuenta de Earth Engine.",
+      "toolbox": "RD Datos › 3. NISAR (radar)",
+      "params": [
+        {
+          "name": "zona",
+          "label": "Zona: capa (se usa su extensión)",
+          "kind": "vectorLayer"
+        },
+        {
+          "name": "bbox",
+          "label": "Zona: oeste, sur, este, norte (WGS 84)",
+          "kind": "text",
+          "help": "Manda sobre la capa. Ej.: -70.7, 18.7, -70.2, 19.1"
+        },
+        {
+          "name": "inicio",
+          "label": "Desde (vacío = 30 días antes del final)",
+          "kind": "text"
+        },
+        {
+          "name": "fin",
+          "label": "Hasta (vacío = hoy)",
+          "kind": "text"
+        },
+        {
+          "name": "resumen",
+          "label": "Resumen",
+          "kind": "choice",
+          "choices": [
+            "media",
+            "mediana"
+          ],
+          "default": "media"
+        },
+        {
+          "name": "proyecto",
+          "label": "Proyecto de Google Cloud (vacío = el de tu sesión)",
+          "kind": "text"
         }
       ]
     }

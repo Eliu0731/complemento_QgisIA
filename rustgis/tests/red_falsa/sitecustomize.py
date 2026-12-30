@@ -7,6 +7,7 @@ import io
 import json
 import os
 import tempfile
+import urllib.error
 import urllib.request
 import zipfile
 from urllib.parse import parse_qs, urlsplit
@@ -94,9 +95,74 @@ else:
     rasterio.open = _abrir_simulado
 
 
+# ---------------------------------------------------------------- NISAR (HDF5 sinteticos, generados al pedirlos)
+NISAR_DIR = os.environ.get("RD_NISAR_DIR", "")
+NISAR_FIRMADO = "d111111abcdef8.cloudfront.net"
+
+
+def _escena(nivel, fecha, coleccion, mb):
+    nombre = "NISAR_L%s_PR_%s_001_021_A_078_2000_SHNA_A_%sT100000_%sT100035_P05000_N_F_J_001" % (
+        "3" if nivel == "SME2" else "2", nivel, fecha.replace("-", ""), fecha.replace("-", ""))
+    url = "https://nisar.asf.earthdatacloud.nasa.gov/NISAR/%s/%s/%s.h5" % (coleccion, nombre, nombre)
+    f = _poligono(sceneName=nombre, fileName=nombre + ".h5", url=url, collectionName=coleccion, processingLevel=nivel, startTime=fecha + "T10:00:00Z",
+                  bytes={nombre + ".h5": {"bytes": int(mb * 1e6)}}, flightDirection="ASCENDING", pathNumber=1, frameNumber=78,
+                  processingDate="2026-12-29T00:00:00Z", mainBandPolarization=["HH", "HV"], frameCoverage="Full")
+    f["geometry"]["coordinates"] = [[[-71.0, 18.5], [-69.8, 18.5], [-69.8, 19.4], [-71.0, 19.4], [-71.0, 18.5]]]
+    return f
+
+
+def _archivo_nisar(clave):
+    ruta = os.path.join(NISAR_DIR, clave + ".h5")
+    if not os.path.isfile(ruta):
+        import importlib.util
+
+        origen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tests", "nisar_sintetico.py")
+        spec = importlib.util.spec_from_file_location("nisar_sintetico", origen)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        os.makedirs(NISAR_DIR, exist_ok=True)
+        if clave == "sme2":
+            modulo.sme2(ruta, x0=-6832634.0, y0=2414797.0)
+        else:
+            modulo.gcov(ruta, x0=337600.0, y0=2110880.0)
+    return ruta
+
+
+class _Parcial(io.BytesIO):
+    status = 206
+
+    def __init__(self, datos, rango):
+        super().__init__(datos)
+        self.headers = {"Content-Range": rango}
+
+
+def _nisar(peticion, url, u):
+    """ASF: redireccion firmada (solo con el token de prueba) y lectura por partes del archivo firmado."""
+    if u.hostname == "nisar.asf.earthdatacloud.nasa.gov":
+        bueno = peticion.get_header("Authorization") == "Bearer TOKEN-DE-PRUEBA"
+        clave = "sme2" if "_SME2_" in u.path else "gcov"
+        destino = "https://%s/%s.h5?Signature=FIRMA" % (NISAR_FIRMADO, clave) if bueno else "https://urs.earthdata.nasa.gov/oauth/authorize"
+        raise urllib.error.HTTPError(url, 303, "See Other", {"Location": destino}, None)
+    assert peticion.get_header("Authorization") is None, "el token no debe viajar al enlace firmado"
+    with open(_archivo_nisar(u.path.strip("/")[:-3]), "rb") as fh:
+        total = fh.seek(0, 2)
+        ini, fin = (int(v) for v in peticion.get_header("Range").split("=")[1].split("-"))
+        fin = min(fin, total - 1)
+        fh.seek(ini)
+        return _Parcial(fh.read(fin - ini + 1), "bytes %d-%d/%d" % (ini, fin, total))
+
+
 def responder(url, cuerpo):
     u = urlsplit(url)
     host, ruta, q = u.hostname, u.path, {k: v[0] for k, v in parse_qs(u.query).items()}
+    if host == "api.daac.asf.alaska.edu":
+        niveles = q["processingLevel"].split(",")
+        escenas = {"SME2": _escena("SME2", "2026-12-22", "NISAR_L3_SME2_PROVISIONAL_V1", 60), "GCOV": _escena("GCOV", "2026-12-16", "NISAR_L2_GCOV_V1", 2500)}
+        return _fc(*[escenas[n] for n in niveles])
+    if host == "gibs.earthdata.nasa.gov":
+        return b"\x89PNG" + b"0" * 2000
+    if host == "earthengine.googleapis.com":
+        return _tiff(1)
     if host == "storage.googleapis.com" and ruta.endswith("/catalog.json"):
         return {"links": [{"rel": "item", "title": c, "href": "./%s/%s.json" % (c, c)} for c in ("wm71s18", "wm71s19")]}
     if host == "maps.isric.org":
@@ -174,6 +240,9 @@ def _abrir(self, peticion, data=None, timeout=None):
     if PEDIDOS:
         with open(PEDIDOS, "a", encoding="utf-8") as fh:
             fh.write(url + "\n")
+    u = urlsplit(url)
+    if u.hostname in ("nisar.asf.earthdatacloud.nasa.gov", NISAR_FIRMADO):
+        return _nisar(peticion, url, u)
     r = responder(url, getattr(peticion, "data", data))
     return _Respuesta(r if isinstance(r, bytes) else json.dumps(r).encode("utf-8"))
 

@@ -11,6 +11,7 @@ from rd_datos_mcp import herramientas as h
 from rd_datos_mcp._nucleo import carpeta_datos
 
 from . import dem
+from . import nisar
 from . import salida as s
 from . import suelos
 
@@ -297,6 +298,7 @@ HERRAMIENTAS = {
     "sigeo-capas": sigeo_capas, "sigeo-descargar": sigeo_descargar, "one-buscar": one_buscar, "one-descargar": one_descargar,
     "mineria": mineria, "siuben": siuben, "iderd": iderd, "hojas": hojas, "datagua": datagua,
     "geonames": geonames, "soilgrids": soilgrids, "iearth": iearth, "gem15": gem15,
+    "nisar-buscar": nisar.buscar, "nisar-humedad": nisar.humedad, "nisar-radar": nisar.radar, "nisar-humedad-gee": nisar.humedad_gee,
 }
 
 
@@ -304,15 +306,17 @@ HERRAMIENTAS = {
 def anadir_descarga(req):
     archivos = s.leer_registro()
     if not archivos:
-        raise comun.EntradaError("No hay ninguna descarga pendiente de anadir (SoilGrids, GEM-15 y las hojas 1:50.000 dejan archivos).")
+        raise comun.EntradaError("No hay ninguna descarga pendiente de anadir (GEM-15, NISAR, SoilGrids y las hojas 1:50.000 dejan archivos).")
     hechos, fallos = [], []
     for a in archivos:
         if not os.path.isfile(a["ruta"]):
             fallos.append("%s: ya no existe" % a["ruta"])
             continue
         try:
-            host.run("layer.addData", {"path": a["ruta"], "name": a["nombre"]})
+            r = host.run("layer.addData", {"path": a["ruta"], "name": a["nombre"]})
             hechos.append(a["nombre"])
+            if isinstance(r, dict) and r.get("layer") is not None:
+                nisar.estilo(r["layer"], a["nombre"], a["ruta"])
         except Exception as exc:  # noqa: BLE001 - una capa que falla no debe parar las demas
             fallos.append("%s: %s" % (a["nombre"], exc))
     if not hechos:
@@ -332,7 +336,7 @@ def parcelario(req):
     return {"capa": capa["nombre"], "resultado": r, "report": "%s anadida al mapa. %s" % (capa["nombre"], nota)}
 
 
-COMANDOS = {"anadir-descarga": anadir_descarga, "parcelario": parcelario}
+COMANDOS = {"anadir-descarga": anadir_descarga, "parcelario": parcelario, "nisar-ver": nisar.ver, "cuenta-earthdata": nisar.cuenta}
 
 
 def manejar(req):

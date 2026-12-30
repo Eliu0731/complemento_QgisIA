@@ -1,6 +1,6 @@
 ---
 name: fuentes-rd
-description: Usar cuando se pidan datos de República Dominicana (áreas protegidas, provincias, población, minería, pobreza, hojas geológicas o topográficas, estaciones de lluvia, parcelas) o nombres geográficos, textura del suelo, modelo de elevación (DEM) o superficie construida.
+description: Usar cuando se pidan datos de República Dominicana (áreas protegidas, provincias, población, minería, pobreza, hojas geológicas o topográficas, estaciones de lluvia, parcelas) o nombres geográficos, textura o humedad del suelo, radar NISAR, modelo de elevación (DEM) o superficie construida.
 ---
 
 # Fuentes de datos (complemento RD Datos)
@@ -22,6 +22,11 @@ Las herramientas se ejecutan con `gp.run` usando `plugin:rd-datos/<id>`. Los com
 | Modelo de elevación (DEM) de 15 m | `gem15` | zona obligatoria; `producto` terreno (DTM) por defecto |
 | Textura del suelo | `soilgrids` | zona obligatoria, máximo 6 × 6 grados |
 | Superficie construida por año (GAIA) | `iearth` | zona obligatoria |
+| Fechas y cobertura del radar NISAR | `nisar-buscar` | zona obligatoria; sin cuenta |
+| Mirar el radar NISAR en el mapa | comando `nisar-ver` | parámetro `fecha` opcional; sin cuenta; solo para mirar |
+| Humedad del suelo de un día (NISAR) | `nisar-humedad` | zona obligatoria; necesita token de Earthdata |
+| Humedad del suelo promedio de un periodo | `nisar-humedad-gee` | zona obligatoria; usa la sesión de Earth Engine del usuario |
+| Radar de banda L (retrodispersión) | `nisar-radar` | zona obligatoria; necesita token de Earthdata |
 | Parcelario del Registro Inmobiliario | comando `parcelario` | parámetro `capa` (aprobadas, historicas...) |
 
 ## Zona de trabajo
@@ -32,7 +37,7 @@ La zona filtra por el rectángulo que la envuelve: si piden recortar al límite 
 
 ## Rásteres y PDF
 
-`gem15`, `soilgrids` y `hojas` (con códigos) solo dejan archivos. Ejecuta después el comando `plugin:rd-datos/anadir-descarga`.
+`gem15`, `nisar-humedad`, `nisar-radar`, `nisar-humedad-gee`, `soilgrids` y `hojas` (con códigos) solo dejan archivos. Ejecuta después el comando `plugin:rd-datos/anadir-descarga`.
 
 ## Reglas
 
@@ -44,3 +49,5 @@ La zona filtra por el rectángulo que la envuelve: si piden recortar al límite 
 - iEarth: la descarga de los mosaicos la hace el usuario con su propia cuenta.
 - SoilGrids son valores modelados a 250 m, no mediciones de campo.
 - GEM-15: cita a Google (CC BY 4.0). Usa el DTM para pendientes, cuencas y alturas; el DSM incluye árboles y edificios.
+- NISAR: la humedad del suelo es PROVISIONAL (sin validar); dilo siempre, da la fecha y no la presentes como medida de campo.
+- Token de Earthdata: si falta, di al usuario que use el comando `cuenta-earthdata`. Nunca pidas el token en el chat, ni leas ni muestres el archivo donde está.

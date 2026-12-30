@@ -1,7 +1,7 @@
 """Prueba de integracion: instala el .rgplugin en RustGIS y ejecuta cada herramienta contra servidores simulados.
 
 Uso:  pip install rustgis  &&  python3 rustgis/tests/test_en_rustgis.py
-La primera vez RustGIS descarga Python 3.12, numpy y rasterio para el complemento. RUSTGIS_PLUGINS_DIR permite reutilizarlos.
+La primera vez RustGIS descarga Python 3.12 y las dependencias del complemento (numpy, rasterio, h5py...). RUSTGIS_PLUGINS_DIR permite reutilizarlos.
 """
 import json
 import os
@@ -15,8 +15,11 @@ os.environ.setdefault("RUSTGIS_PLUGINS_DIR", os.path.join(TMP, "plugins"))
 os.environ["PYTHONPATH"] = os.path.join(AQUI, "red_falsa")          # el programa del complemento hereda el entorno
 os.environ["RD_DATOS_DIR"] = os.path.join(TMP, "datos")
 os.environ["RD_PEDIDOS"] = os.path.join(TMP, "pedidos.txt")
+os.environ["RD_NISAR_DIR"] = os.path.join(TMP, "nisar_h5")
 
 import casos  # noqa: E402
+
+os.environ["EARTHDATA_TOKEN"] = casos.TOKEN_PRUEBA
 import empaquetar  # noqa: E402
 import rustgis  # noqa: E402
 
@@ -59,6 +62,18 @@ herramienta("hojas", {"codigos": "6072-IV"})
 r = s.run("plugin:rd-datos/anadir-descarga", {})
 assert len(r["anadidas"]) == 1 and not r["fallos"], r
 print("OK anadir PDF:", r["anadidas"])
+herramienta("nisar-humedad", {"bbox": casos.ZONA_NISAR})
+r = s.run("plugin:rd-datos/anadir-descarga", {})
+assert r["anadidas"] == ["NISAR humedad 2026-12-22"] and not r["fallos"], r
+print("OK anadir NISAR humedad:", r["anadidas"])
+herramienta("nisar-radar", {"bbox": casos.ZONA_NISAR})
+r = s.run("plugin:rd-datos/anadir-descarga", {})
+assert r["anadidas"] == ["NISAR radar 2026-12-16"] and not r["fallos"], r
+print("OK anadir NISAR radar:", r["anadidas"])
+antes = set(s.layer_names())
+r = s.run("plugin:rd-datos/nisar-ver", {"fecha": "2026-12-22"})
+assert r["capa"] == "NISAR GIBS 2026-12-22", r
+print("OK vista rapida NISAR:", r["capa"], "-", len(s.layer_names()) - len(antes), "capas de datos nuevas (es un mapa base de teselas)")
 s.run("share.exportMap", {"path": os.path.join(TMP, "mapa.png")})
 print("Mapa:", os.path.join(TMP, "mapa.png"))
 print("TODO OK")
