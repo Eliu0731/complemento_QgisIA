@@ -156,6 +156,8 @@ def responder(url, cuerpo):
     u = urlsplit(url)
     host, ruta, q = u.hostname, u.path, {k: v[0] for k, v in parse_qs(u.query).items()}
     if host == "api.daac.asf.alaska.edu":
+        if "granule_list" in q and "maxResults" in q:          # como el ASF real
+            raise urllib.error.HTTPError(url, 400, "Cannot use maxResults with non-wildcard granule_list", {}, io.BytesIO(b"{}"))
         niveles = q["processingLevel"].split(",")
         escenas = {"SME2": _escena("SME2", "2026-12-22", "NISAR_L3_SME2_PROVISIONAL_V1", 60), "GCOV": _escena("GCOV", "2026-12-16", "NISAR_L2_GCOV_V1", 2500)}
         return _fc(*[escenas[n] for n in niveles])

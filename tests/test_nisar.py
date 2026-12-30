@@ -25,6 +25,10 @@ def raises(fn, text, *a, **k):
 ZONA = [-70.3, 19.0, -70.2, 19.1]
 q = parse_qs(urlparse(nc.url_busqueda(nc.params_busqueda("ambos", ZONA, "2026-12-01", "2026-12-31", "validado"))).query)
 assert q["dataset"] == ["NISAR"] and q["processingLevel"] == ["SME2,GCOV"] and q["bbox"] == ["-70.300000,19.000000,-70.200000,19.100000"] and q["dataMaturity"] == ["VALIDATED"] and q["output"] == ["geojson"]
+# con una escena concreta, ASF responde HTTP 400 si ademas se pide maxResults
+q = parse_qs(urlparse(nc.url_busqueda(nc.params_busqueda("humedad", ZONA, maximo=500, escena="NISAR_L3_PR_SME2_039_083_D_079_4005_DHDH_A_20261228T231700"))).query)
+assert "maxResults" not in q and "bbox" not in q and q["granule_list"][0].startswith("NISAR_L3_")
+assert parse_qs(urlparse(nc.url_busqueda(nc.params_busqueda("humedad", ZONA, maximo=900))).query)["maxResults"] == ["500"]
 raises(nc.caja, "zona", [1, 2, 3]); raises(nc.fecha, "aaaa-mm-dd", "ayer"); raises(nc.producto, "producto", "ndvi")
 
 def feature(nivel, fecha, coleccion, mb, orbita="001", cubre=True, proceso="2026-12-29T00:00:00Z", contador="001"):

@@ -6,17 +6,17 @@ Requiere RustGIS 0.12.0 o posterior, de escritorio (no funciona en la versión w
 
 ## Instalar
 
-1. Descarga [`paquetes/rd-datos-0.3.0.rgplugin`](paquetes/rd-datos-0.3.0.rgplugin) (botón **Download raw file** en GitHub), o constrúyelo:
+1. Descarga [`paquetes/rd-datos-0.3.1.rgplugin`](paquetes/rd-datos-0.3.1.rgplugin) (botón **Download raw file** en GitHub), o constrúyelo:
 
        python rustgis/empaquetar.py
 
 2. En RustGIS abre **Plugins › Plugin Manager › Settings › Install From File…** y elige
-   `rd-datos-0.3.0.rgplugin`.
+   `rd-datos-0.3.1.rgplugin`.
 3. Revisa los permisos (editar el proyecto, archivos y red) y acepta.
 4. La primera vez RustGIS prepara un Python 3.12 propio con numpy, rasterio, h5py y earthengine-api.
    Hace falta internet y tarda un poco; el Plugin Manager muestra el avance (botón **Prepare** si no quedó listo).
 
-Desde la terminal: `rustgis-cli plugins install rd-datos-0.3.0.rgplugin`
+Desde la terminal: `rustgis-cli plugins install rd-datos-0.3.1.rgplugin`
 
 ## Qué trae
 
@@ -81,7 +81,7 @@ complemento.
 - iEarth: los mosaicos los descargas tú con tu cuenta.
 - NISAR: la humedad del suelo es **provisional** (sin validar) y no sustituye medidas de campo. Se lee solo la
   zona pedida del archivo remoto; aun así son decenas de MB (más en el radar).
-- NISAR: la descarga con una cuenta real de Earthdata **no está probada**; las pruebas usan respuestas simuladas.
+- NISAR en RustGIS: la descarga con una cuenta real de Earthdata **no está probada** (en el complemento de QGIS sí, el 30-dic-2026); las pruebas usan respuestas simuladas.
 
 ## Pruebas
 

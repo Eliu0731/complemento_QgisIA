@@ -84,12 +84,13 @@ def params_busqueda(prod, bbox=None, inicio="", fin="", madurez="", maximo=250, 
         nivel = ",".join(v["nivel"] for v in PRODUCTOS.values())
     else:
         nivel = PRODUCTOS[producto(prod)]["nivel"]
-    params = {"dataset": "NISAR", "processingLevel": nivel, "output": "geojson", "maxResults": str(max(1, min(int(maximo), 500)))}
-    if escena:
+    params = {"dataset": "NISAR", "processingLevel": nivel, "output": "geojson"}
+    if escena:                                            # ASF responde HTTP 400 si se pide maxResults junto con una escena
         if not re.fullmatch(r"NISAR_[A-Za-z0-9_]{20,200}", escena):
             raise NisarError("El nombre de escena no es valido (cópialo de la busqueda).")
         params["granule_list"] = escena
         return params
+    params["maxResults"] = str(max(1, min(int(maximo), 500)))
     params["bbox"] = ",".join("%.6f" % v for v in caja(bbox))
     inicio, fin = fecha(inicio, "inicio"), fecha(fin, "fin")
     if inicio and fin and inicio > fin:

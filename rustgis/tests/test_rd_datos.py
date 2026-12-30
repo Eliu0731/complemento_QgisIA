@@ -120,4 +120,8 @@ assert len(tesela) == 1 and "/default/2026-12-22/" in tesela[0]["params"]["url"]
 r, pedidas = llamar("command", "nisar-ver", {}, respuestas={"map.addTiles": {"index": 0}})
 assert "ok" in r and r["ok"]["fecha"] == "2026-12-16", r
 print("OK NISAR: zona y token obligatorios, token malo sin mostrarlo, vista rapida con y sin fecha")
+if CON_H5:
+    r, _ = llamar("tool", "nisar-humedad", {"bbox": casos.ZONA_NISAR, "escena": "NISAR_L3_PR_SME2_001_021_A_078_2000_SHNA_A_20261222T100000_20261222T100035_P05000_N_F_J_001"})
+    assert "ok" in r, r
+    print("OK NISAR: humedad pidiendo una escena por su nombre")
 print("TODO OK")

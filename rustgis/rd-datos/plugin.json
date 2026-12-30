@@ -1,7 +1,7 @@
 {
   "id": "rd-datos",
   "name": "RD Datos",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Fuentes de datos geográficos de República Dominicana y globales: SIGEO, ONE, catastro minero, SIUBEN, IDERD/SINI, hojas 1:50.000, DATAGUA, GeoNames, SoilGrids, el DEM de 15 m GEM-15, el radar NISAR (humedad del suelo), iEarth y parcelario del RI.",
   "author": "Eliu0731",
   "homepage": "https://github.com/Eliu0731/complemento_qgisia",
