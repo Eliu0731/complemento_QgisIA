@@ -133,20 +133,28 @@
         "insar",
         "earthdata",
         "urs",
-        "vertex"
+        "vertex",
+        "humedad del suelo",
+        "soil moisture",
+        "sme2",
+        "gcov",
+        "backscatter",
+        "banda l",
+        "worldview",
+        "gibs"
       ],
       "urls": {
         "search_api": "https://api.daac.asf.alaska.edu/services/search/param",
         "vertex": "https://search.asf.alaska.edu/",
         "docs": "https://docs.asf.alaska.edu/api/basics/",
         "edl_token": "https://urs.earthdata.nasa.gov/api/users/find_or_create_token",
-        "datapool": "https://datapool.asf.alaska.edu/"
+        "datapool": "https://datapool.asf.alaska.edu/", "nisar_data": "https://nisar.asf.earthdatacloud.nasa.gov/", "nisar_docs": "https://nisar-docs.asf.alaska.edu/", "gibs": "https://gibs.earthdata.nasa.gov/", "worldview": "https://worldview.earthdata.nasa.gov/"
       },
       "auth": {
         "type": "bearer",
         "nota": "Inicia sesion con tu cuenta de Earthdata en Ajustes > Adjuntos y datos > Cuenta de Earthdata (el plugin guarda solo un token) o cuando asf_download te lo pida. Acepta el EULA de ASF entrando una vez en search.asf.alaska.edu."
       },
-      "how_to": "1) asf_search (publico): area + dataset/platform (+ fechas, processingLevel, beamMode) -> huellas y URLs. 2) asf_download con la url y bytes de la escena: pide iniciar sesion en Earthdata la primera vez. Los productos Sentinel-1 pesan GBs: sube el limite de descarga en Ajustes. Para series InSAR/RTC considera ASF HyP3 (requiere la misma cuenta)."
+      "how_to": "1) asf_search (publico): area + dataset/platform (+ fechas, processingLevel, beamMode) -> huellas y URLs. 2) asf_download con la url y bytes de la escena: pide iniciar sesion en Earthdata la primera vez. Los productos Sentinel-1 pesan GBs: sube el limite de descarga en Ajustes. Para series InSAR/RTC considera ASF HyP3 (requiere la misma cuenta). NISAR (banda L, humedad del suelo y retrodispersion): usa la herramienta nisar (lee solo la zona) o earth_engine con fuente='nisar_humedad'."
     },
     {
       "id": "ewds",

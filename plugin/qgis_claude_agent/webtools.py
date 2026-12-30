@@ -260,7 +260,7 @@ SCHEMAS = [
     },
     {
         "name": "asf_download",
-        "description": "Descarga un producto de ASF DAAC (URL https de asf.alaska.edu tomada de asf_search). Requiere una sesion de Earthdata Login: si no hay, el plugin pide al usuario su usuario y contrasena en un cuadro propio (tu NUNCA ves ni pidas la contrasena, no la escribas en el chat) y guarda solo un token. Pide confirmacion, respeta el limite de descarga (los productos Sentinel-1 pesan ~1-8 GB: avisa al usuario de que debe subir el limite en Ajustes) y solo envia el token a los dominios de ASF. Pasa 'bytes' (de asf_search) para comprobar el tamano antes de descargar.",
+        "description": "Descarga un producto de ASF DAAC (URL https tomada de asf_search). Para NISAR usa mejor la herramienta nisar, que lee solo la zona en vez del archivo entero. Requiere una sesion de Earthdata Login: si no hay, el plugin pide al usuario su usuario y contrasena en un cuadro propio (tu NUNCA ves ni pidas la contrasena, no la escribas en el chat) y guarda solo un token. Pide confirmacion, respeta el limite de descarga (los productos Sentinel-1 pesan ~1-8 GB: avisa al usuario de que debe subir el limite en Ajustes) y solo envia el token a los dominios de ASF. Pasa 'bytes' (de asf_search) para comprobar el tamano antes de descargar.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -532,13 +532,16 @@ from . import sigeo  # noqa: E402  (SIGEO RD, v0.7.4)
 
 from . import soilgrids  # noqa: E402  (SoilGrids, v0.7.5)
 
+from . import nisar  # noqa: E402  (NISAR, v0.7.11)
+
 SCHEMAS.append(eetools.SCHEMA)
 SCHEMAS.append(iearthtools.SCHEMA)
 SCHEMAS.append(datagua.SCHEMA)
 SCHEMAS.append(sigeo.SCHEMA)
 SCHEMAS.append(soilgrids.SCHEMA)
-NET_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL, soilgrids.TOOL})
-DATA_WRITE_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL, soilgrids.TOOL})
+SCHEMAS.append(nisar.SCHEMA)
+NET_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL, soilgrids.TOOL, nisar.TOOL})
+DATA_WRITE_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL, soilgrids.TOOL, nisar.TOOL})
 TOOL_SCHEMAS.extend(SCHEMAS)
 WRITE_TOOLS.update(DATA_WRITE_TOOLS)
 WRITE_TOOLS.update(LOCAL_WRITE_TOOLS)
@@ -1300,7 +1303,7 @@ class NetTools:
     def _tool_asf_download(self, args):
         url = str(args.get("url") or "").strip()
         if not geodata.asf_is_download_url(url):
-            raise ToolError("URL no valida: debe ser https en un dominio de asf.alaska.edu (copia el campo 'url' de un resultado de asf_search).")
+            raise ToolError("URL no valida: debe ser https en un dominio de datos de ASF (asf.alaska.edu o asf.earthdatacloud.nasa.gov; copia el campo 'url' de un resultado de asf_search).")
         self._gate(url)
         max_mb = settings.max_download_mb()
         expected = args.get("bytes")
@@ -1358,7 +1361,7 @@ class NetTools:
                 out["nota"] = "Producto SAR crudo/procesado: se abre con SNAP, asf_search u otras herramientas SAR; QGIS solo carga directamente los GeoTIFF."
                 pending.complete(_dump(out, 4000), False)
 
-            self._request(pending, state, url, done, "asf_download", secret=token, headers=headers, max_bytes=max_mb * 1_000_000, to_file=dest, timeout_ms=1_800_000, auth_hosts=("asf.alaska.edu",))
+            self._request(pending, state, url, done, "asf_download", secret=token, headers=headers, max_bytes=max_mb * 1_000_000, to_file=dest, timeout_ms=1_800_000, auth_hosts=("asf.alaska.edu", "asf.earthdatacloud.nasa.gov"))
 
         if settings.get_source_token(edl.SOURCE_ID):
             download()
@@ -3393,6 +3396,7 @@ iearthtools.register_methods(NetTools)
 datagua.register_methods(NetTools)
 sigeo.register_methods(NetTools)
 soilgrids.register_methods(NetTools)
+nisar.register_methods(NetTools)
 
 
 def install(toolbox_cls):

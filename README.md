@@ -34,6 +34,7 @@ Complemento (plugin) de QGIS que añade un **panel de chat con un agente de IA**
 | `weather_data` | Previsión e histórico (Open-Meteo, desde 1940) en puntos o malla | no |
 | `weather_models` | Compara ECMWF, GFS, ICON, GEM, Météo-France… sobre un área; verificación contra ERA5 | no |
 | `asf_search`, `asf_download` | Radar SAR (Sentinel-1, ALOS…) de ASF DAAC / NASA Earthdata | cuenta Earthdata (cuadro propio del plugin) |
+| `nisar` | Radar NISAR de banda L: busca escenas, recorta humedad del suelo (SME2, 200 m, provisional) y retrodispersión (GCOV, HH/HV) leyendo solo tu zona, y vista rápida de NASA GIBS. La humedad también está en `earth_engine` (`nisar_humedad`) | buscar y ver: no; descargar: cuenta Earthdata |
 | `ewds_download` | GloFAS (Copernicus EWDS): caudal histórico por bbox | token EWDS |
 | `animate_layers` | GIF/MP4 de datos con fecha/año o de capas por época, con panel y gráfica de tendencia | no |
 
@@ -76,7 +77,7 @@ Dependencias opcionales: Pillow (animaciones; viene con QGIS en la mayoría de i
 
 ## Estructura del repositorio
 ```
-plugin/qgis_claude_agent/   Código del complemento (v0.7.7)
+plugin/qgis_claude_agent/   Código del complemento (v0.7.11)
   tests/test_animation.py   42 pruebas del módulo de animación (corren fuera de QGIS)
 servidor_mcp/               Servidor MCP independiente con las herramientas de datos (sin QGIS)
 arcgis_pro/                 Caja de herramientas de ArcGIS Pro (RD_Datos.pyt) con las mismas fuentes de datos
@@ -100,6 +101,7 @@ python tests/test_georef.py    # georreferenciación: ajuste, plan, GDAL simulad
 python tests/test_iearth.py    # iEarth (GAIA): catálogo, búsqueda de mosaicos y carga con GDAL simulado
 python tests/test_ee.py        # Google Earth Engine con un `ee` simulado: lógica, permisos y herramienta completa
 python tests/test_sigeo.py; python tests/test_soilgrids.py; python tests/test_soilgrids_core.py   # SIGEO RD y SoilGrids
+python tests/test_nisar.py     # NISAR: lectura real de HDF5 sintéticos por HTTP (necesita h5py y osgeo)
 python tests/test_datagua.py   # DATAGUA: lectura de KML, filtros, copia local y herramienta completa con red simulada
 python plugin/qgis_claude_agent/tests/test_animation.py
 ```
@@ -109,12 +111,12 @@ python plugin/qgis_claude_agent/tests/test_animation.py
 Mientras el desarrollo y la instalación del usuario iban por separado, las novedades se entregaron como parches autoverificables (`patches/aplicables/`): comprueban todos los anclajes antes de escribir, hacen copia en `_backup_v<versión>_pre_<nombre>/`, respetan CRLF, son idempotentes y suben la versión. **Ya no son necesarios** si instalas `plugin/` completo; se conservan como documentación y para reproducir el proceso (ver [docs/DESARROLLO.md](docs/DESARROLLO.md)).
 
 ## Limitaciones y pendientes
-Sin probar con cuenta, clave o datos reales: `georreferenciar` a través del chat con un modelo real (el ajuste y la escritura con GDAL sí se validaron con una imagen sintética de georreferencia conocida), `ewds_download` (GloFAS), `asf_search`/`asf_download`, `maplark_query`, `opentopography_dem`, `animate_layers` con GHSL real y MP4 con ffmpeg, `datagua` dentro de un QGIS real (los KML públicos se comprobaron en la web, pero la conversión se probó con copias sintéticas de su misma estructura); Qt6 no se ha ejercitado en un QGIS 4. Varias URL del catálogo están marcadas `verified: false`. El aviso de CRS de las hojas dominicanas dice «normalmente EPSG:32619», pero los CRS reales observados fueron 26919 (topo) y 26719 (geología). El GeoJSON de SIUBEN por provincia es pesado: usa `bbox`/`where`/`max_features`. Lista completa en [docs/changelog_historial.md](docs/changelog_historial.md#pendiente).
+Sin probar con cuenta, clave o datos reales: `georreferenciar` a través del chat con un modelo real (el ajuste y la escritura con GDAL sí se validaron con una imagen sintética de georreferencia conocida), `ewds_download` (GloFAS), `asf_search`/`asf_download`, la descarga de `nisar` con una cuenta Earthdata real y dentro de un QGIS real, `maplark_query`, `opentopography_dem`, `animate_layers` con GHSL real y MP4 con ffmpeg, `datagua` dentro de un QGIS real (los KML públicos se comprobaron en la web, pero la conversión se probó con copias sintéticas de su misma estructura); Qt6 no se ha ejercitado en un QGIS 4. Varias URL del catálogo están marcadas `verified: false`. El aviso de CRS de las hojas dominicanas dice «normalmente EPSG:32619», pero los CRS reales observados fueron 26919 (topo) y 26719 (geología). El GeoJSON de SIUBEN por provincia es pesado: usa `bbox`/`where`/`max_features`. Lista completa en [docs/changelog_historial.md](docs/changelog_historial.md#pendiente).
 
 ## Documentación
 - [Historial v0.1 – v0.6.0 y decisiones](docs/changelog_historial.md)
 - [v0.6.1 – v0.6.3](docs/changelog_v0.6.1-0.6.3.md) · [GloFAS/EWDS](docs/ewds_v0.6.1.md)
-- [v0.6.4 Catastros](docs/changelog_v0.6.4.md) · [v0.6.5 GEM-15](docs/changelog_v0.6.5.md) · [v0.6.6 Datos dominicanos](docs/changelog_v0.6.6.md) · [v0.6.7 Meta Muse Ember](docs/changelog_v0.6.7.md) · [v0.6.8 Georreferenciar](docs/changelog_v0.6.8.md) · [v0.6.9 GeoNames](docs/changelog_v0.6.9.md) · [v0.6.10 DeepSeek 1214](docs/changelog_v0.6.10.md) · [v0.7.0 Google Earth Engine](docs/changelog_v0.7.0.md) · [v0.7.1 iEarth](docs/changelog_v0.7.1.md) · [v0.7.2 DATAGUA](docs/changelog_v0.7.2.md) · [v0.7.3 Servidor MCP](docs/changelog_v0.7.3.md) · [v0.7.4 SIGEO RD](docs/changelog_v0.7.4.md)
+- [v0.6.4 Catastros](docs/changelog_v0.6.4.md) · [v0.6.5 GEM-15](docs/changelog_v0.6.5.md) · [v0.6.6 Datos dominicanos](docs/changelog_v0.6.6.md) · [v0.6.7 Meta Muse Ember](docs/changelog_v0.6.7.md) · [v0.6.8 Georreferenciar](docs/changelog_v0.6.8.md) · [v0.6.9 GeoNames](docs/changelog_v0.6.9.md) · [v0.6.10 DeepSeek 1214](docs/changelog_v0.6.10.md) · [v0.7.0 Google Earth Engine](docs/changelog_v0.7.0.md) · [v0.7.1 iEarth](docs/changelog_v0.7.1.md) · [v0.7.2 DATAGUA](docs/changelog_v0.7.2.md) · [v0.7.3 Servidor MCP](docs/changelog_v0.7.3.md) · [v0.7.4 SIGEO RD](docs/changelog_v0.7.4.md) · [v0.7.11 NISAR](docs/changelog_v0.7.11.md)
 - [Guía de desarrollo y parches](docs/DESARROLLO.md)
 
 ## Créditos y citas de datos

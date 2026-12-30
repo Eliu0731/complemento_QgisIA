@@ -836,7 +836,8 @@ def asf_is_download_url(url):
     except ValueError:
         return False
     host = (u.hostname or "").lower()
-    return u.scheme == "https" and not u.username and not u.password and (host == "asf.alaska.edu" or host.endswith(".asf.alaska.edu"))
+    # NISAR se sirve desde Earthdata Cloud (nisar.asf.earthdatacloud.nasa.gov)
+    return u.scheme == "https" and not u.username and not u.password and (host == "asf.alaska.edu" or host.endswith((".asf.alaska.edu", ".asf.earthdatacloud.nasa.gov")))
 
 
 ASF_ROW_KEYS = ("sceneName", "platform", "processingLevel", "startTime", "flightDirection", "beamModeType", "polarization", "pathNumber", "frameNumber", "bytes", "fileName", "url")
@@ -846,7 +847,13 @@ def asf_scene_rows(features, limit=25):
     rows = []
     for f in features[:limit]:
         props = f.get("properties") or {}
-        rows.append({k: props[k] for k in ASF_ROW_KEYS if props.get(k) not in (None, "")})
+        row = {k: props[k] for k in ASF_ROW_KEYS if props.get(k) not in (None, "")}
+        if isinstance(row.get("bytes"), dict):      # NISAR: un peso por archivo del granulo
+            info = row["bytes"].get(props.get("fileName")) or {}
+            row.pop("bytes")
+            if info.get("bytes"):
+                row["bytes"] = info["bytes"]
+        rows.append(row)
     return rows
 
 

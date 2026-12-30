@@ -112,6 +112,12 @@ PRESETS = {
         "desc": "CHIRPS: lluvia diaria (mm, ~5,5 km, desde 1981); por defecto suma el periodo.", "ids": ["UCSB-CHG/CHIRPS/DAILY"], "tipo": "coleccion", "sensor": None,
         "escala_m": 5566, "reductor": "sum", "nubes": None, "mascara": None, "vis": {"bandas": ["precipitation"], "min": 0.0, "max": 300.0, "paleta": "lluvia"},
     },
+    "nisar_humedad": {
+        "desc": "NISAR SME2: humedad del suelo (m3/m3, 200 m, desde fines de 2025; PROVISIONAL, sin validar), con la mascara de calidad del producto.",
+        "ids": ["NASA/NISAR/L3_SME2"], "tipo": "coleccion", "sensor": None, "escala_m": 200, "reductor": "mean", "nubes": None, "mascara": "nisar_sme2",
+        "bandas_def": ["soilMoisture"],
+        "vis": {"bandas": ["soilMoisture"], "min": 0.02, "max": 0.5, "paleta": ["8c510a", "d8b365", "f6e8c3", "c7eae5", "5ab4ac", "01665e"]},
+    },
     "modis_ndvi": {
         "desc": "MODIS MOD13Q1 NDVI de 16 dias (250 m, desde 2000).", "ids": ["MODIS/061/MOD13Q1"], "tipo": "coleccion", "sensor": None, "escala_m": 250, "reductor": "mean",
         "nubes": None, "mascara": None, "optico": "NDVI|EVI", "factor": (0.0001, 0.0), "vis": {"bandas": ["NDVI"], "min": 0.0, "max": 0.9, "paleta": "ndvi"},
@@ -525,6 +531,8 @@ def _prep_function(ee, preset, idx, nd):
             img = img.updateMask(keep)
         elif mascara == "qa_pixel":
             img = img.updateMask(img.select("QA_PIXEL").bitwiseAnd(30).eq(0))
+        elif mascara == "nisar_sme2":     # bit 0 de qualityFlag: recuperacion no recomendada
+            img = img.updateMask(img.select("qualityFlag").bitwiseAnd(1).eq(0))
         if scale and optico:
             bands = img.select(optico)
             img = img.addBands(bands.multiply(scale[0]).add(scale[1]), None, True)
@@ -630,6 +638,8 @@ def build_image(ee, args, region, check=True):
     elif meta.get("indice") or args.get("diferencia_normalizada"):
         # con un indice se trabaja solo con esa banda (si no, las estadisticas y las descargas traen todas las bandas)
         img = img.select([meta.get("indice") or "nd"])
+    elif preset.get("bandas_def"):
+        img = img.select(preset["bandas_def"])
     return img, meta, preset
 
 

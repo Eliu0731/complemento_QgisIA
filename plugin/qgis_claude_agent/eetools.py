@@ -92,6 +92,7 @@ CITAS = {
     "hansen": "Hansen/UMD/Google/USGS/NASA Global Forest Change, via Google Earth Engine.",
     "chirps": "CHIRPS (UCSB Climate Hazards Center), via Google Earth Engine.",
     "modis_ndvi": "MODIS MOD13Q1 (NASA LP DAAC), via Google Earth Engine.",
+    "nisar_humedad": "NASA/JPL/NISAR (2026), NISAR Provisional Soil Moisture (Version 1), doi:10.5067/NIL3SME2-P1, via Google Earth Engine. Producto PROVISIONAL.",
 }
 
 
