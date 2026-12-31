@@ -534,14 +534,17 @@ from . import soilgrids  # noqa: E402  (SoilGrids, v0.7.5)
 
 from . import nisar  # noqa: E402  (NISAR, v0.7.11)
 
+from . import drive, drive_core  # noqa: E402  (carpeta de Google Drive, v0.7.13)
+
 SCHEMAS.append(eetools.SCHEMA)
 SCHEMAS.append(iearthtools.SCHEMA)
 SCHEMAS.append(datagua.SCHEMA)
 SCHEMAS.append(sigeo.SCHEMA)
 SCHEMAS.append(soilgrids.SCHEMA)
 SCHEMAS.append(nisar.SCHEMA)
-NET_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL, soilgrids.TOOL, nisar.TOOL})
-DATA_WRITE_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL, soilgrids.TOOL, nisar.TOOL})
+SCHEMAS.append(drive_core.SCHEMA)
+NET_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL, soilgrids.TOOL, nisar.TOOL, drive_core.TOOL})
+DATA_WRITE_TOOLS.update({eetools.EE_TOOL, iearthtools.TOOL, datagua.TOOL, sigeo.TOOL, soilgrids.TOOL, nisar.TOOL, drive_core.TOOL})
 TOOL_SCHEMAS.extend(SCHEMAS)
 WRITE_TOOLS.update(DATA_WRITE_TOOLS)
 WRITE_TOOLS.update(LOCAL_WRITE_TOOLS)
@@ -3397,6 +3400,7 @@ datagua.register_methods(NetTools)
 sigeo.register_methods(NetTools)
 soilgrids.register_methods(NetTools)
 nisar.register_methods(NetTools)
+drive.register_methods(NetTools)
 
 
 def install(toolbox_cls):

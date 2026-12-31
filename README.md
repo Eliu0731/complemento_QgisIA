@@ -77,7 +77,7 @@ Dependencias opcionales: Pillow (animaciones; viene con QGIS en la mayoría de i
 
 ## Estructura del repositorio
 ```
-plugin/qgis_claude_agent/   Código del complemento (v0.7.12)
+plugin/qgis_claude_agent/   Código del complemento (v0.7.13)
   tests/test_animation.py   42 pruebas del módulo de animación (corren fuera de QGIS)
 servidor_mcp/               Servidor MCP independiente con las herramientas de datos (sin QGIS)
 arcgis_pro/                 Caja de herramientas de ArcGIS Pro (RD_Datos.pyt) con las mismas fuentes de datos

@@ -254,6 +254,15 @@ def network_tools_enabled():
     return _bool("network_tools", True)
 
 
+def drive_folder():
+    """ID de la carpeta de Google Drive fijada por el usuario ('' si no hay). No va en el codigo ni en el repositorio."""
+    return _s().value(PREFIX + "drive_folder", "", type=str)
+
+
+def set_drive_folder(folder_id):
+    _s().setValue(PREFIX + "drive_folder", folder_id or "")
+
+
 def ee_project():
     """Id del proyecto de Google Cloud para Earth Engine (no es un secreto)."""
     return str(_s().value(PREFIX + "ee_project", "", type=str)).strip()

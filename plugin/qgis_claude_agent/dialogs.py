@@ -13,6 +13,7 @@ from qgis.PyQt.QtWidgets import (
     QGroupBox,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QSpinBox,
@@ -22,7 +23,7 @@ from qgis.PyQt.QtWidgets import (
 )
 from qgis.core import QgsApplication
 
-from . import actionlog, edl, geodata, settings
+from . import actionlog, drive_core, edl, geodata, settings
 from .api import ApiError, make_client
 from .providers import PROVIDERS
 
@@ -280,6 +281,9 @@ class SettingsDialog(QDialog):
         self.hosts.setFixedHeight(70)
         self.hosts.setPlaceholderText("Un anfitrion por linea (ej. datos.midominio.gob). Los del catalogo ya estan permitidos.")
         nform.addRow("Sitios adicionales permitidos", self.hosts)
+        self.drive_folder = QLineEdit(drive_core.FOLDER_URL % settings.drive_folder() if settings.drive_folder() else "")
+        self.drive_folder.setPlaceholderText("Enlace de tu carpeta de Drive compartida (Cualquier persona con el enlace: Lector)")
+        nform.addRow("Carpeta de Google Drive", self.drive_folder)
         cat_btn = QPushButton("Abrir carpeta del catalogo propio (custom_sources.json)")
         cat_btn.clicked.connect(self._open_catalog_dir)
         nform.addRow(cat_btn)
@@ -403,6 +407,11 @@ class SettingsDialog(QDialog):
         settings.set_option("network_tools", self.net_enabled.isChecked())
         settings.set_option("max_download_mb", self.max_dl.value())
         settings.set_allowed_hosts([h for h in self.hosts.toPlainText().replace(",", "\n").splitlines() if h.strip()])
+        enlace = self.drive_folder.text().strip()
+        try:
+            settings.set_drive_folder(drive_core.id_carpeta(enlace) if enlace else "")
+        except drive_core.DriveError as exc:
+            QMessageBox.warning(self, "Carpeta de Google Drive", "%s\nNo se ha cambiado la carpeta guardada." % exc)
         token, sid = self.src_token.text().strip(), self.src.currentData()
         if token and sid:
             settings.set_source_token(sid, token, self.src_encrypt.isChecked())

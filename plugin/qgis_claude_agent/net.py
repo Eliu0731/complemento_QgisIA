@@ -35,7 +35,7 @@ def _policy_attr():
 class HttpResult:
     def __init__(self, url, status=0, content_type="", body=b"", path=None, size=0, error="", truncated=False, headers=None):
         self.url, self.status, self.content_type = url, status, content_type
-        self.headers = headers or {}      # solo cabeceras X-* utiles (p. ej. X-Has-More de MapLark)
+        self.headers = headers or {}      # solo cabeceras utiles (X-Has-More de MapLark, Content-Range y Last-Modified)
         self.body, self.path, self.size = body, path, size
         self.error, self.truncated = error, truncated
 
@@ -185,7 +185,7 @@ class HttpJob(QObject):
             self._reply_data_tail(rest, status)
         ctype = bytes(reply.rawHeader(b"Content-Type")).decode("utf-8", "ignore")
         xh = {}
-        for name in ("X-Returned", "X-Has-More", "X-Query-Hint"):
+        for name in ("X-Returned", "X-Has-More", "X-Query-Hint", "Content-Range", "Last-Modified"):
             val = bytes(reply.rawHeader(name.encode("ascii"))).decode("utf-8", "ignore")
             if val:
                 xh[name.lower()] = val
